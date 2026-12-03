@@ -286,3 +286,12 @@ def test_dashboard_pin(pin_client: TestClient) -> None:
     assert r.status_code == 303 and "escarcelle_pin" in r.cookies
     assert pin_client.get("/").status_code == 200
     assert pin_client.get("/health").status_code == 200  # l'API n'est pas concernée par le PIN
+
+
+def test_pairing_qr_scales_with_css(client: TestClient) -> None:
+    """Le QR doit porter un viewBox et pas de taille fixe : le CSS le met à 220 px sans le rogner."""
+    page = client.post("/appairage").text
+    start = page.index("<svg", page.index('class="qr"'))
+    svg = page[start : page.index(">", start)]
+    assert "viewBox=" in svg
+    assert "width=" not in svg and "height=" not in svg

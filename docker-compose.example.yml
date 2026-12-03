@@ -2,7 +2,7 @@
 # Données : un seul volume, à inclure dans les sauvegardes du NAS (Hyper Backup).
 services:
   escarcelle:
-    image: ghcr.io/tgoeury/homeos-escarcelle-serveur:latest
+    image: ghcr.io/tgoeury/homeos-escarcelle-server:latest
     container_name: homeos-escarcelle
     restart: unless-stopped
     ports:

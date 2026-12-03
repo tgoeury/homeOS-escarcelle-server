@@ -155,7 +155,10 @@ def pairing_create(
     new = pairing.create_code(session)
     address = public_url(request, session, settings)
     payload = "escarcelle://pair?" + urlencode({"url": address, "code": new.code})
-    qr_svg = segno.make(payload, error="m").svg_inline(scale=6, dark="#161826", light="#ffffff")
+    # omitsize : viewBox au lieu de width/height fixes, sinon le CSS (220 px) rogne le QR.
+    qr_svg = segno.make(payload, error="m").svg_inline(
+        scale=6, dark="#161826", light="#ffffff", omitsize=True
+    )
     return render(
         request,
         session,

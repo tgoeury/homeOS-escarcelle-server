@@ -7,7 +7,7 @@
 #   docker run -d --name homeos-escarcelle -p 8100:8100 \
 #     -v /chemin/escarcelle-data:/app/data \
 #     -e ESCARCELLE_PUBLIC_URL=http://192.168.1.19:8100 \
-#     ghcr.io/tgoeury/homeos-escarcelle-serveur:latest
+#     ghcr.io/tgoeury/homeos-escarcelle-server:latest
 
 # ── 1. Environnement Python, figé par uv.lock ────────────────────────────────────────────
 FROM python:3.12-slim AS build

@@ -14,7 +14,7 @@ docker run -d --name homeos-escarcelle --restart unless-stopped \
   -p 8100:8100 \
   -v /chemin/escarcelle_data:/app/data \
   -e ESCARCELLE_PUBLIC_URL=http://192.168.1.19:8100 \
-  ghcr.io/tgoeury/homeos-escarcelle-serveur:latest
+  ghcr.io/tgoeury/homeos-escarcelle-server:latest
 ```
 
 ou [docker-compose.example.yml](docker-compose.example.yml). Images `linux/amd64` (NAS
@@ -48,7 +48,7 @@ Variables d'environnement (les réglages métier se font dans le dashboard) :
 docker exec homeos-escarcelle escarcelle pair      # code d'appairage sans passer par le dashboard
 docker exec homeos-escarcelle escarcelle backup    # sauvegarde immédiate (+ rétention)
 # restauration : arrêter le serveur, puis
-docker run --rm -v /chemin/escarcelle_data:/app/data ghcr.io/tgoeury/homeos-escarcelle-serveur \
+docker run --rm -v /chemin/escarcelle_data:/app/data ghcr.io/tgoeury/homeos-escarcelle-server \
   escarcelle restore /app/data/backups/escarcelle-AAAAMMJJ-HHMMSS.tar.gz
 ```
 
