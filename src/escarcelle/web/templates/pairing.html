@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ t("web.pair") }} · {{ t("web.title") }}{% endblock %}
+{% block content %}
+<header class="page-head"><h1>{{ t("web.pair") }}</h1></header>
+{% if code %}
+<p class="muted">{{ t("web.pair_help") }}</p>
+<div class="card pairing">
+  <div class="qr" aria-label="QR code">{{ qr_svg | safe }}</div>
+  <div>
+    <div class="kicker">{{ t("web.pair_code") }}</div>
+    <div class="code">{{ code }}</div>
+    <hr class="rule">
+    <div class="kicker">{{ t("web.pair_address") }}</div>
+    <div class="address">{{ address }}</div>
+    <p class="muted" style="margin-top: 12px">{{ t("web.pair_expires", time=expires) }}</p>
+  </div>
+</div>
+{% endif %}
+<form method="post" action="{{ url_for('pairing_create') }}">
+  <button class="btn" type="submit">{{ t("web.pair_new") }}</button>
+</form>
+{% endblock %}

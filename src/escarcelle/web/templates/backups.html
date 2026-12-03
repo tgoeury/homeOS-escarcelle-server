@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head"><h1>{{ t("web.backups") }}</h1>
+  <form method="post" action="{{ url_for('backup_create') }}"><button class="btn btn-primary">{{ icon('ph-archive') }} {{ t("web.backup_now") }}</button></form></header>
+<p class="muted">{{ t("web.backups_help", hour=settings.backup_hour, daily=settings.backup_keep_daily, weekly=settings.backup_keep_weekly) }}</p>
+<table class="table">
+  {% for name, size in files %}<tr><td><a href="{{ url_for('backup_download', name=name) }}">{{ name }}</a></td><td class="num muted">{{ (size / 1024) | round(1) }} Ko</td></tr>{% endfor %}
+</table>
+{% if not files %}<p class="muted">{{ t("web.empty") }}</p>{% endif %}
+{% endblock %}

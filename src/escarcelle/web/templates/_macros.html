@@ -1,0 +1,32 @@
+{% macro bar(fraction, over=False, marker=None, height=6) -%}
+<div class="bar" style="--h: {{ height }}px">
+  <div class="bar-fill{% if over %} over{% endif %}" style="width: {{ [[fraction * 100, 0] | max, 100] | min }}%"></div>
+  {% if marker is not none %}<div class="bar-marker" style="left: {{ [[marker * 100, 0] | max, 100] | min }}%"></div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro state_note(st) -%}
+  {% if st.state.value == "exceeded" %}<span class="hi">{{ t("web.over_by", amount=money(-st.remaining, False)) }}</span>
+  {% elif st.projected is not none and st.projected > st.amount and st.consumed < st.amount %}<span class="hi">{{ t("web.left", amount=money(st.remaining, False)) }} · {{ t("web.trending_over") }}</span>
+  {% else %}<span class="muted">{{ t("web.left", amount=money(st.remaining, False)) }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro op_row(o, lookups, show_date=False) -%}
+  {% set incoming = o.direction == "in" %}
+  {% set first = o.allocations[0].budget_line_id if o.allocations else None %}
+  <a class="op" href="{{ url_for('operation_edit', op_id=o.id) }}">
+    <span class="op-icon">{{ icon('ph-arrows-left-right' if o.kind == 'transfer' else (lookups.line[first].icon if first and first in lookups.line else 'ph-dots-three'), 17) }}</span>
+    <span class="op-main">
+      <span class="op-title">{{ o.origin or o.note or (lookups.line_label(first) if first else t("web.kind_" ~ o.kind)) }}</span>
+      <span class="muted small">
+        {% if show_date %}{{ day(o.day) }} · {% endif %}
+        {% if o.allocations %}{% for a in o.allocations %}{{ lookups.line_label(a.budget_line_id) }}{% if not loop.last %} + {% endif %}{% endfor %}
+        {% elif o.kind == "transfer" %}{{ t("web.kind_transfer_in" if incoming else "web.kind_transfer_out") }}
+        {% else %}{{ t("web.kind_" ~ o.kind) }}{% endif %}
+        {% if o.paid_by and o.paid_by in lookups.person %} · {{ lookups.person[o.paid_by].name }}{% endif %}
+        {% if o.kind != "transfer" %} · {{ t("web.shared_lower") if o.shared else t("web.personal_lower") }}{% endif %}
+      </span>
+    </span>
+    <span class="amount{% if incoming %} hi{% endif %}">{{ "+" if incoming else "−" }}{{ money(o.amount) }}</span>
+  </a>
+{%- endmacro %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head"><h1>{{ icon(goal.icon, 26, 'icon accent') }} {{ goal.name }}</h1>
+  <a class="btn btn-ghost" href="{{ url_for('goals') }}">{{ icon('ph-arrow-left') }} {{ t("web.nav_goals") }}</a></header>
+<div class="grid-2">
+  <section class="card">
+    <div class="row-baseline"><span class="hero">{{ money(p.saved, False) }}</span><span class="muted">{{ t("web.of", amount=money(p.target, False)) }}</span></div>
+    {% include "_ticks.html" %}
+    <p class="{{ 'hi' if p.overdue else 'muted' }}">
+      {% if p.reached %}{{ t("web.goal_reached") }}{% elif p.overdue %}{{ t("web.goal_overdue") }}{% elif p.monthly_pace %}{{ t("web.goal_pace", amount=money(p.monthly_pace, False)) }}{% else %}{{ t("web.goal_left", amount=money(p.remaining, False)) }}{% endif %}
+    </p>
+    <form method="post" action="{{ url_for('goal_contribute', goal_id=goal.id) }}" class="form compact">
+      <div class="field-row">
+        <select class="input" name="sign"><option value="in">{{ t("web.deposit") }}</option><option value="out">{{ t("web.withdraw") }}</option></select>
+        <input class="input amount-input" name="amount" placeholder="{{ t('web.amount') }}" inputmode="decimal" required>
+        <select class="input" name="person"><option value="">—</option>{% for p2 in lookups.active_persons %}<option value="{{ p2.id }}">{{ p2.name }}</option>{% endfor %}</select>
+        <input class="input" name="note" placeholder="{{ t('web.note') }}">
+        <button class="btn btn-primary" type="submit">{{ t("web.save") }}</button>
+      </div>
+    </form>
+  </section>
+  <section>
+    <h2>{{ t("web.history") }}</h2>
+    {% if not entries %}<p class="muted">{{ t("web.empty") }}</p>{% endif %}
+    <table class="table">
+      {% for e in entries %}
+      <tr><td>{{ day(e.day) }}</td><td>{{ e.note or (lookups.person[e.person_id].name if e.person_id in lookups.person else '') }}</td>
+        <td class="num {{ 'hi' if e.amount > 0 }}">{{ "+" if e.amount > 0 else "−" }}{{ money(e.amount | abs) }}</td>
+        <td><form method="post" action="{{ url_for('goal_entry_delete', entry_id=e.id) }}"><button class="btn btn-ghost" title="{{ t('web.delete') }}">{{ icon('ph-x', 14) }}</button></form></td></tr>
+      {% endfor %}
+    </table>
+    <p class="muted small">{{ t("web.goal_transfers_hint") }}</p>
+  </section>
+</div>
+<details class="card"><summary>{{ t("web.edit") }}</summary>
+  {% with g = goal %}{% include "_goal_form.html" %}{% endwith %}
+  <form method="post" action="{{ url_for('goal_delete', goal_id=goal.id) }}"><button class="btn btn-secondary">{{ icon('ph-trash') }} {{ t("web.delete") }}</button></form>
+</details>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head"><h1>{{ t("web.manage_lines") }}</h1>
+  <a class="btn btn-ghost" href="{{ url_for('settings') }}">{{ icon('ph-arrow-left') }} {{ t("web.nav_settings") }}</a></header>
+<p class="muted">{{ t("web.lines_help") }}</p>
+<div class="grid-2">
+<section>
+  {% for kind in ["expense", "income"] %}
+    <h2>{{ t("web.lines_" ~ kind) }}</h2>
+    <table class="table">
+      {% for line in lookups.ordered(kind) %}
+      <tr class="{{ 'child' if line.parent_id }}">
+        <td>{{ icon(line.icon, 16) }} <a href="?edit={{ line.id }}">{{ line.name }}</a></td>
+        <td>
+          <details><summary class="small">{{ t("web.delete") }}</summary>
+            <form method="post" action="{{ url_for('line_delete', line_id=line.id) }}" class="field-row">
+              <select class="input" name="reassign_to"><option value="">{{ t("web.reassign_none") }}</option>
+                {% for other in lookups.ordered(kind) if other.id != line.id %}<option value="{{ other.id }}">→ {{ lookups.line_label(other.id) }}</option>{% endfor %}</select>
+              <label class="check"><input type="checkbox" name="archive"> {{ t("web.archive_instead") }}</label>
+              <button class="btn btn-secondary">{{ t("web.confirm") }}</button>
+            </form>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  {% endfor %}
+  {% set archived = lookups.lines | selectattr('archived') | list %}
+  {% if archived %}<h2>{{ t("web.archived") }}</h2><p>{% for line in archived %}<a href="?edit={{ line.id }}">{{ line.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+</section>
+<section class="card">
+  {% set l = editing %}
+  <div class="kicker">{{ t("web.edit_line") if l else t("web.new_line") }}</div>
+  <form method="post" action="{{ url_for('line_save') }}" class="form">
+    <input type="hidden" name="id" value="{{ l.id if l else '' }}">
+    <label class="field"><span>{{ t("web.name") }}</span><input class="input" name="name" value="{{ l.name if l else '' }}" required></label>
+    <div class="field-row">
+      <label class="field"><span>{{ t("web.kind") }}</span><select class="input" name="kind">{% for k in ["expense", "income"] %}<option value="{{ k }}" {{ 'selected' if (l.kind if l else 'expense') == k }}>{{ t("web.lines_" ~ k) }}</option>{% endfor %}</select></label>
+      <label class="field"><span>{{ t("web.parent") }}</span><select class="input" name="parent"><option value="">{{ t("web.none") }}</option>
+        {% for p in lookups.top_level('expense') + lookups.top_level('income') if not l or p.id != l.id %}<option value="{{ p.id }}" {{ 'selected' if l and l.parent_id == p.id }}>{{ p.name }}</option>{% endfor %}</select></label>
+      <label class="field"><span>{{ t("web.position") }}</span><input class="input" name="position" value="{{ l.position if l else '' }}" size="4"></label>
+    </div>
+    <div class="icon-pick">{% for name in icons %}<label><input type="radio" name="icon" value="{{ name }}" {{ 'checked' if (l.icon if l else 'ph-dots-three') == name }}>{{ icon(name) }}</label>{% endfor %}</div>
+    {% if l %}<label class="check"><input type="checkbox" name="archived" {{ 'checked' if l.archived }}> {{ t("web.archived") }}</label>{% endif %}
+    <button class="btn btn-primary" type="submit">{{ t("web.save") }}</button>
+  </form>
+</section>
+</div>
+{% endblock %}

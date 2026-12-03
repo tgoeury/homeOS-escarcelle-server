@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head">
+  <h1>{{ t("web.edit_operation") if op else t("web.add_operation") }}</h1>
+  <a class="btn btn-ghost" href="{{ url_for('activity') }}">{{ icon('ph-arrow-left') }} {{ t("web.back") }}</a>
+</header>
+<form method="post" action="{{ url_for('operation_save') }}" class="card form" id="op-form">
+  <input type="hidden" name="id" value="{{ op.id if op else '' }}">
+  <input type="hidden" name="source" value="{{ op.source if op else 'manual' }}">
+  <div class="field-row">
+    <label class="field"><span>{{ t("web.nature") }}</span>
+      <select class="input" name="nature" id="nature">
+        {% for n in ["expense", "refund", "income", "transfer_in", "transfer_out"] %}
+          <option value="{{ n }}" {{ 'selected' if v.nature == n }}>{{ t("web.nature_" ~ n) }}</option>
+        {% endfor %}
+      </select></label>
+    <label class="field"><span>{{ t("web.amount") }}</span><input class="input amount-input" name="amount" value="{{ v.amount or '' }}" inputmode="decimal" required autofocus></label>
+    <label class="field"><span>{{ t("web.date") }}</span><input class="input" type="date" name="date" value="{{ v.date }}" required></label>
+  </div>
+  <div class="field-row">
+    <label class="field grow"><span>{{ t("web.origin") }}</span><input class="input" name="origin" value="{{ v.origin or '' }}"></label>
+    <label class="field grow"><span>{{ t("web.note") }}</span><input class="input" name="note" value="{{ v.note or '' }}"></label>
+  </div>
+
+  <fieldset data-show="expense refund income">
+    <legend>{{ t("web.lines_split") }}</legend>
+    <p class="muted small">{{ t("web.lines_split_help") }}</p>
+    {% for i in range(3) %}
+      {% set row = v.rows[i] if v.rows and i < v.rows|length else {} %}
+      <div class="field-row">
+        <select class="input grow" name="line_{{ i }}">
+          <option value="">—</option>
+          {% for line in lookups.ordered("expense") %}<option data-kind="expense" value="{{ line.id }}" {{ 'selected' if row.line == line.id }}>{{ lookups.line_label(line.id) }}</option>{% endfor %}
+          {% for line in lookups.ordered("income") %}<option data-kind="income" value="{{ line.id }}" {{ 'selected' if row.line == line.id }}>{{ lookups.line_label(line.id) }}</option>{% endfor %}
+        </select>
+        <input class="input amount-input" name="amount_{{ i }}" value="{{ row.amount or '' }}" placeholder="{{ t('web.amount') }}" inputmode="decimal">
+      </div>
+    {% endfor %}
+  </fieldset>
+
+  <fieldset data-show="transfer_in transfer_out">
+    <legend>{{ t("web.transfer") }}</legend>
+    <div class="field-row">
+      <label class="field"><span>{{ t("web.role") }}</span>
+        <select class="input" name="role">
+          {% for r in ["topup", "income", "neutral", "goal"] %}<option value="{{ r }}" data-dir="{{ 'in' if r in ['topup', 'income'] else ('out' if r == 'goal' else 'both') }}" {{ 'selected' if v.role == r }}>{{ t("web.role_" ~ r) }}</option>{% endfor %}
+        </select></label>
+      <label class="field"><span>{{ t("web.counterpart") }}</span>
+        <select class="input" name="counterpart"><option value="">{{ t("web.external") }}</option>
+          {% for a in lookups.accounts if not a.archived %}<option value="{{ a.id }}" {{ 'selected' if v.counterpart == a.id }}>{{ a.name }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="field-row">
+      <label class="field"><span>{{ t("web.topup_target") }}</span>
+        <select class="input" name="topup_line"><option value="">{{ t("web.limit_global") }}</option>
+          {% for line in lookups.top_level() %}<option value="{{ line.id }}" {{ 'selected' if v.topup_line == line.id }}>{{ line.name }}</option>{% endfor %}</select></label>
+      <label class="field"><span>{{ t("web.period") }}</span>
+        <select class="input" name="topup_period">{% for p in ["week", "month", "quarter", "year"] %}<option value="{{ p }}" {{ 'selected' if v.topup_period == p }}>{{ t("web.period_" ~ p) }}</option>{% endfor %}</select></label>
+      <label class="field"><span>{{ t("web.goal") }}</span>
+        <select class="input" name="goal"><option value="">—</option>{% for g in goals %}<option value="{{ g.id }}" {{ 'selected' if v.goal == g.id }}>{{ g.name }}</option>{% endfor %}</select></label>
+    </div>
+  </fieldset>
+
+  <div class="field-row">
+    <label class="field"><span>{{ t("web.paid_by") }}</span>
+      <select class="input" name="paid_by"><option value="">—</option>
+        {% for p in lookups.active_persons %}<option value="{{ p.id }}" {{ 'selected' if v.paid_by == p.id }}>{{ p.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span>{{ t("web.account") }}</span>
+      <select class="input" name="account"><option value="">—</option>
+        {% for a in lookups.accounts if not a.archived %}<option value="{{ a.id }}" {{ 'selected' if v.account == a.id }}>{{ a.name }}</option>{% endfor %}</select></label>
+    <label class="check" data-show="expense refund income"><input type="checkbox" name="shared" {{ 'checked' if v.shared }}> {{ t("web.shared") }}</label>
+  </div>
+  {% if lookups.active_persons|length > 1 %}
+  <details data-show="expense refund income">
+    <summary>{{ t("web.custom_split") }}</summary>
+    <p class="muted small">{{ t("web.custom_split_help") }}</p>
+    <div class="field-row">
+      {% for p in lookups.active_persons %}
+        <label class="field"><span>{{ p.name }}</span><input class="input" name="share_{{ p.id }}" value="{{ (v.shares or {}).get(p.id, '') }}" inputmode="numeric" size="4"></label>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+  <div class="row-between">
+    <button class="btn btn-primary" type="submit">{{ icon('ph-check') }} {{ t("web.save") }}</button>
+  </div>
+</form>
+{% if op %}
+<form method="post" action="{{ url_for('operation_delete', op_id=op.id) }}" class="danger-zone">
+  <button class="btn btn-secondary" type="submit">{{ icon('ph-trash') }} {{ t("web.delete") }}</button>
+</form>
+{% endif %}
+<script>
+  // Affiche les champs utiles à la nature choisie ; filtre les lignes (dépenses ou revenus).
+  const nature = document.getElementById("nature");
+  function refresh() {
+    const n = nature.value;
+    document.querySelectorAll("[data-show]").forEach(el => el.hidden = !el.dataset.show.split(" ").includes(n));
+    const kind = n === "income" ? "income" : "expense";
+    document.querySelectorAll("option[data-kind]").forEach(o => o.hidden = o.dataset.kind !== kind);
+    const dir = n === "transfer_in" ? "in" : "out";
+    document.querySelectorAll("select[name=role] option").forEach(o => o.hidden = !(o.dataset.dir === "both" || o.dataset.dir === dir));
+  }
+  nature.addEventListener("change", refresh); refresh();
+</script>
+{% endblock %}

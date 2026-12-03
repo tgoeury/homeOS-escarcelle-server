@@ -1,0 +1,65 @@
+[project]
+name = "escarcelle"
+version = "0.9.0"
+description = "homeOS — Escarcelle : serveur du budget partagé (API, synchronisation, dashboard)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.12",
+    "segno>=1.6",
+    "tzdata>=2024.1",  # fuseaux horaires sans dépendre de l'image système
+    "pdfplumber>=0.11",
+]
+
+[project.scripts]
+escarcelle = "escarcelle.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "ruff>=0.8",
+    "mypy>=1.13",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/escarcelle"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+# Avertissement de Starlette sur son propre client de test, sans effet ici.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # textes français : apostrophes et tirets typographiques
+
+[tool.ruff.lint.per-file-ignores]
+"src/escarcelle/api/**/*.py" = ["B008"]  # Depends() en valeur par défaut : idiome FastAPI
+"src/escarcelle/web/*.py" = ["B008"]
+"src/escarcelle/db/migrations/versions/*.py" = ["E501"]
+"src/escarcelle/agents/intents.py" = ["E501"]  # phrases de réponse : une par ligne
+"src/escarcelle/agents/nlp.py" = ["E501"]  # expressions régulières lisibles d'une traite
+"tests/*.py" = ["E501"]  # scénarios lisibles d'une traite
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ["src/escarcelle/db/migrations/versions/"]

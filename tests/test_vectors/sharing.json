@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "split_cents": [
+    {"amount": 1000, "weights": {"a": 1, "b": 1}, "expected": {"a": 500, "b": 500}},
+    {"amount": 1001, "weights": {"a": 1, "b": 1}, "expected": {"a": 501, "b": 500}},
+    {"amount": 1001, "weights": {"b": 1, "a": 1}, "expected": {"a": 501, "b": 500}},
+    {"amount": 1000, "weights": {"a": 54, "b": 46}, "expected": {"a": 540, "b": 460}},
+    {"amount": 999, "weights": {"a": 54, "b": 46}, "expected": {"a": 539, "b": 460}},
+    {"amount": 100, "weights": {"a": 1, "b": 1, "c": 1}, "expected": {"a": 34, "b": 33, "c": 33}},
+    {"amount": -1001, "weights": {"a": 1, "b": 1}, "expected": {"a": -501, "b": -500}},
+    {"amount": 1, "weights": {"a": 3, "b": 1}, "expected": {"a": 1, "b": 0}},
+    {"amount": 4500, "weights": {"a": 2, "b": 1}, "expected": {"a": 3000, "b": 1500}},
+    {"amount": 1000, "weights": {"a": 1, "b": 0}, "expected": {"a": 1000}}
+  ],
+  "resolve_weights": [
+    {"shares": {"a": 60, "b": 40}, "default_split": {"a": 1, "b": 1}, "persons": ["a", "b"], "expected": {"a": 60, "b": 40}},
+    {"shares": null, "default_split": {"a": 54, "b": 46}, "persons": ["a", "b"], "expected": {"a": 54, "b": 46}},
+    {"shares": {}, "default_split": {"a": 54, "b": 46}, "persons": ["a", "b"], "expected": {"a": 54, "b": 46}},
+    {"shares": null, "default_split": {"a": 1}, "persons": ["a", "b"], "expected": {"a": 1, "b": 1}},
+    {"shares": null, "default_split": null, "persons": ["b", "a"], "expected": {"a": 1, "b": 1}}
+  ]
+}

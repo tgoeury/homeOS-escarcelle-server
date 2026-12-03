@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head"><h1>{{ t("web.agents") }}</h1>
+  <a class="btn btn-ghost" href="{{ url_for('settings') }}">{{ icon('ph-arrow-left') }} {{ t("web.nav_settings") }}</a></header>
+<p class="muted">{{ t("web.agents_help") }} <a href="/api/docs#/agents">/api/docs</a></p>
+{% if new_key %}
+<div class="card"><div class="kicker">{{ t("web.agent_new_key") }}</div><div class="address">{{ new_key }}</div>
+  <p class="hi small">{{ t("web.agent_key_once") }}</p></div>
+{% endif %}
+<section class="card">
+  <form method="post" action="{{ url_for('agent_key_create') }}" class="field-row">
+    <input class="input grow" name="name" placeholder="{{ t('web.agent_name') }}" required>
+    <button class="btn btn-primary">{{ icon('ph-plus') }} {{ t("web.agent_create") }}</button>
+  </form>
+  <table class="table">
+    {% for k in keys %}
+    <tr><td>{{ k.name }}</td><td class="small muted">{{ day(k.created_at.date()) }}{% if k.last_used_at %} · {{ t("web.agent_last_used") }} {{ day(k.last_used_at.date()) }}{% endif %}</td>
+      <td>{% if k.revoked_at %}<span class="tag">{{ t("web.device_revoked") }}</span>{% else %}
+        <form method="post" action="{{ url_for('agent_key_revoke', key_id=k.id) }}"><button class="btn btn-ghost">{{ t("web.device_revoke") }}</button></form>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+<h2>{{ t("web.agent_log") }}</h2>
+<table class="table">
+  {% for m in messages %}
+  <tr><td class="small muted">{{ m.created_at.strftime("%d/%m %H:%M") }}</td><td><span class="tag">{{ m.direction }} · {{ m.kind }}</span></td>
+    <td class="small">{{ m.intent or "" }}{% if m.status %} · {{ m.status }}{% endif %}</td><td>{{ m.text or "" }}</td></tr>
+  {% endfor %}
+</table>
+{% if not messages %}<p class="muted">{{ t("web.empty") }}</p>{% endif %}
+{% endblock %}

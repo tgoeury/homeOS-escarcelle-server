@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "_comment": "domain.labels.normalize_label (serveur) et EditorViewModel.normalizeMerchant (app)",
+  "cases": [
+    {"input": "CB CARREFOUR MARKET 12/11 4974XXXXXXXX1234", "expected": "carrefour market"},
+    {"input": "PRLV SEPA EDF CLIENTS PARTICULIERS", "expected": "edf clients particuliers"},
+    {"input": "FACTURE CARTE DU 121126 BOULANGERIE DUPONT", "expected": "boulangerie dupont"},
+    {"input": "VIR SEPA RECU /DE M SAM DURAND", "expected": "de m sam durand"},
+    {"input": "Pizzéria Da Mario", "expected": "pizzeria da mario"},
+    {"input": "  Carrefour  ", "expected": "carrefour"},
+    {"input": "PAIEMENT PAR CARTE 21.11.26 SNCF CONNECT", "expected": "sncf connect"},
+    {"input": "RETRAIT DAB 23/11 LYON PART DIEU", "expected": "lyon part dieu"}
+  ]
+}

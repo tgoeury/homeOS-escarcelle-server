@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "parse": [
+    {
+      "input": "23,40",
+      "cents": 2340
+    },
+    {
+      "input": "23.40",
+      "cents": 2340
+    },
+    {
+      "input": "1 234,56 \u20ac",
+      "cents": 123456
+    },
+    {
+      "input": "1\u202f234,00",
+      "cents": 123400
+    },
+    {
+      "input": "1.234,56",
+      "cents": 123456
+    },
+    {
+      "input": "1,234.56",
+      "cents": 123456
+    },
+    {
+      "input": "\u20ac12",
+      "cents": 1200
+    },
+    {
+      "input": "12 EUR",
+      "cents": 1200
+    },
+    {
+      "input": "12,5",
+      "cents": 1250
+    },
+    {
+      "input": "0,99",
+      "cents": 99
+    },
+    {
+      "input": ",5",
+      "cents": 50
+    },
+    {
+      "input": "-7,05",
+      "cents": -705
+    },
+    {
+      "input": "+3",
+      "cents": 300
+    },
+    {
+      "input": "1,234",
+      "cents": 123400
+    },
+    {
+      "input": "1.234.567",
+      "cents": 123456700
+    }
+  ],
+  "parse_errors": [
+    "",
+    "   ",
+    "abc",
+    "--5",
+    "12,3x",
+    "\u20ac"
+  ],
+  "format": [
+    {
+      "cents": 123456,
+      "locale": "fr",
+      "currency": "EUR",
+      "text": "1\u202f234,56\u00a0\u20ac"
+    },
+    {
+      "cents": -705,
+      "locale": "fr",
+      "currency": "EUR",
+      "text": "-7,05\u00a0\u20ac"
+    },
+    {
+      "cents": 5,
+      "locale": "fr",
+      "currency": "EUR",
+      "text": "0,05\u00a0\u20ac"
+    },
+    {
+      "cents": 123456,
+      "locale": "en",
+      "currency": "EUR",
+      "text": "\u20ac1,234.56"
+    },
+    {
+      "cents": 0,
+      "locale": "en",
+      "currency": "EUR",
+      "text": "\u20ac0.00"
+    }
+  ]
+}

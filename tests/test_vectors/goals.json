@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "cases": [
+    {"_comment": "2 000 € avant le 21 juin, 500 + 250 déjà mis de côté", "target": 200000, "deadline": "2027-06-21", "contributions": [50000, 25000], "today": "2026-11-24",
+     "saved": 75000, "remaining": 125000, "reached": false, "months_left": 7, "monthly_pace": 17858, "overdue": false},
+    {"target": 1000, "deadline": "2027-01-01", "contributions": [600, 500], "today": "2026-11-24",
+     "saved": 1100, "remaining": 0, "reached": true, "months_left": null, "monthly_pace": null, "overdue": false},
+    {"target": 1000, "deadline": "2026-11-01", "contributions": [100], "today": "2026-11-24",
+     "saved": 100, "remaining": 900, "reached": false, "months_left": 0, "monthly_pace": null, "overdue": true},
+    {"_comment": "sans échéance ; un retrait", "target": 5000, "deadline": null, "contributions": [1000, -200], "today": "2026-11-24",
+     "saved": 800, "remaining": 4200, "reached": false, "months_left": null, "monthly_pace": null, "overdue": false},
+    {"_comment": "échéance dans le mois en cours", "target": 1000, "deadline": "2026-11-30", "contributions": [], "today": "2026-11-24",
+     "saved": 0, "remaining": 1000, "reached": false, "months_left": 1, "monthly_pace": 1000, "overdue": false}
+  ]
+}

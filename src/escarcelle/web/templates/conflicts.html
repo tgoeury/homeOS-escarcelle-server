@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head"><h1>{{ t("web.conflicts") }}</h1></header>
+<p class="muted">{{ t("web.conflicts_help") }}</p>
+<table class="table">
+  <thead><tr><th>{{ t("web.date") }}</th><th>{{ t("web.kind") }}</th><th>{{ t("web.kept") }}</th><th>{{ t("web.dropped") }}</th></tr></thead>
+  {% for c in rows %}<tr><td>{{ c.at.strftime("%d/%m/%Y %H:%M") }}</td><td>{{ c.entity }}</td><td class="small">{{ c.winning_device_id }} · {{ c.winning_updated_at.strftime("%d/%m %H:%M:%S") }}</td><td class="small">{{ c.losing_device_id }} · {{ c.losing_updated_at.strftime("%d/%m %H:%M:%S") }}</td></tr>{% endfor %}
+</table>
+{% if not rows %}<p class="muted">{{ t("web.empty") }}</p>{% endif %}
+{% endblock %}

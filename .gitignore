@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+# Données locales du serveur de développement : jamais versionnées.
+data/
+*.db
+*.db-shm
+*.db-wal
+.env

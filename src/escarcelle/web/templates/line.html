@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar, op_row with context %}
+{% block content %}
+<header class="page-head">
+  <h1>{{ icon(line.icon if line else 'ph-wallet', 26) }} {{ line.name if line else t("web.limits_global") }}</h1>
+  <a class="btn btn-ghost" href="{{ url_for('budgets') }}">{{ icon('ph-arrow-left') }} {{ t("web.nav_budgets") }}</a>
+</header>
+<div class="grid-2">
+  <section>
+    {% if not cards %}<p class="muted">{{ t("web.no_limits_line") }}</p>{% endif %}
+    {% for c in cards %}
+      {% set st = c.status %}
+      <div class="card">
+        <div class="row-between">
+          <span class="kicker">{{ t("web.period_" ~ c.row.period ~ "_adj") }}{% if c.row.person_id %} · {{ lookups.person[c.row.person_id].name if c.row.person_id in lookups.person else '?' }}{% endif %}</span>
+          <span class="muted small">{{ day(st.window.start) }} – {{ day(st.window.last_day) }}</span>
+        </div>
+        <div class="row-baseline"><span class="hero-sm">{{ money(st.consumed, False) }}</span><span class="muted">{{ t("web.of", amount=money(st.amount, False)) }}</span></div>
+        {{ bar(st.consumed / st.amount if st.amount else 1, st.state.value == "exceeded", c.marker, 8) }}
+        <div class="small {{ 'hi' if st.state.value != 'ok' else 'muted' }}">
+          {% if st.state.value == "exceeded" %}{{ t("web.pace_over", amount=money(-st.remaining, False), days=c.days_left) }}
+          {% elif st.projected is not none and st.projected > st.amount and st.consumed < st.amount and c.days_left > 0 %}{{ t("web.pace_trending", projected=money(st.projected, False), over=money(st.projected - st.amount, False)) }}
+          {% elif c.days_left > 0 %}{{ t("web.pace_ok", amount=money(st.remaining // c.days_left, False)) }}
+          {% else %}{{ t("web.left", amount=money(st.remaining, False)) }}{% endif %}
+          {% if st.topup %} · {{ t("web.topup_included", amount=money(st.topup, False)) }}{% endif %}
+        </div>
+        <details>
+          <summary class="small">{{ t("web.edit") }}</summary>
+          {% with row = c.row %}{% include "_limit_form.html" %}{% endwith %}
+          <form method="post" action="{{ url_for('limit_delete', limit_id=c.row.id) }}">
+            <input type="hidden" name="line_id" value="{{ line_id }}">
+            <button class="btn btn-secondary" type="submit">{{ icon('ph-trash') }} {{ t("web.delete") }}</button>
+          </form>
+        </details>
+      </div>
+    {% endfor %}
+    <div class="card">
+      <div class="kicker">{{ t("web.add_limit") }}</div>
+      {% with row = None %}{% include "_limit_form.html" %}{% endwith %}
+    </div>
+  </section>
+  <section>
+    {% if lookups.active_persons|length > 1 %}
+      <div class="persons card">{% for p in lookups.active_persons %}<div><div class="muted small">{{ p.name }}</div><div class="stat">{{ money(by_person[p.id], False) }}</div></div>{% endfor %}</div>
+    {% endif %}
+    <h2>{{ t("web.this_month") }}</h2>
+    {% if not ops %}<p class="muted">{{ t("web.empty") }}</p>{% endif %}
+    {% for o in ops %}{{ op_row(o, lookups, True) }}{% endfor %}
+  </section>
+</div>
+{% endblock %}

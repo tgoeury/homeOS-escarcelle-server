@@ -1,0 +1,1 @@
+<div class="ticks">{% set filled = ((p.ratio * 20) | round | int) %}{% for i in range(20) %}<span class="{{ 'on' if i < filled }}"></span>{% endfor %}</div>

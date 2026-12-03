@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar, state_note with context %}
+{% block content %}
+<header class="page-head"><h1>{{ t("web.nav_budgets") }}</h1>
+  <a class="btn btn-ghost" href="{{ url_for('lines') }}">{{ icon('ph-list-bullets') }} {{ t("web.manage_lines") }}</a></header>
+<form class="filters" method="get">
+  <select class="input" name="period" onchange="this.form.submit()">
+    {% for p in ["week", "month", "quarter", "year"] %}<option value="{{ p }}" {{ 'selected' if period == p }}>{{ t("web.period_" ~ p) }}</option>{% endfor %}
+  </select>
+  {% if lookups.active_persons|length > 1 %}
+  <select class="input" name="person" onchange="this.form.submit()">
+    <option value="">{{ t("web.household") }}</option>
+    {% for p in lookups.active_persons %}<option value="{{ p.id }}" {{ 'selected' if person == p.id }}>{{ p.name }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <span class="pager">
+    <a href="?period={{ period }}&person={{ person }}&offset={{ offset - 1 }}">←</a>
+    <strong>{{ day(window.start) }} – {{ day(window.last_day) }}</strong>
+    {% if offset < 0 %}<a href="?period={{ period }}&person={{ person }}&offset={{ offset + 1 }}">→</a>{% endif %}
+  </span>
+</form>
+
+<a class="card summary" href="{{ url_for('line_detail', line_id='global') }}">
+  <div class="kicker">{{ t("web.limits_global") }}</div>
+  <div class="row-baseline"><span class="hero-sm">{{ money(consumed, False) }}</span>{% if envelope %}<span class="muted">{{ t("web.of", amount=money(envelope, False)) }}</span>{% endif %}</div>
+  {% if envelope %}{{ bar(consumed / envelope, consumed > envelope) }}{% endif %}
+  <div class="muted small">{{ t("web.over_count", n=over) if over else t("web.all_within") }}{% if days_left is not none %} · {{ t("web.days_left", n=days_left) }}{% endif %}</div>
+</a>
+
+<table class="table">
+  <thead><tr><th>{{ t("web.line") }}</th><th class="num">{{ t("web.consumed") }}</th><th class="num">{{ t("web.limit") }}</th><th class="wide"></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="{{ 'child' if r.child }}">
+      <td><a href="{{ url_for('line_detail', line_id=r.line.id) }}">{{ icon(r.line.icon, 16) }} {{ r.line.name }}</a></td>
+      <td class="num">{{ money(r.status.consumed if r.status else r.consumed, False) }}</td>
+      <td class="num">{{ money(r.status.amount, False) if r.status else "—" }}</td>
+      <td>{% if r.status %}{{ bar(r.status.consumed / r.status.amount if r.status.amount else 1, r.status.state.value == "exceeded", None, 4) }}<div class="small">{{ state_note(r.status) }}</div>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted small">{{ t("web.budgets_hint") }}</p>
+{% endblock %}

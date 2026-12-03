@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t("web.title") }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='escarcelle.css') }}">
+  <script>
+    // Thème choisi dans ce navigateur (sinon : celui du système).
+    try { const m = localStorage.getItem("theme"); if (m) document.documentElement.dataset.theme = m; } catch (e) {}
+  </script>
+  <script src="{{ url_for('static', path='htmx.min.js') }}" defer></script>
+</head>
+<body>
+<div class="layout">
+  <nav class="sidebar" aria-label="{{ t('web.nav') }}">
+    <a class="brand" href="{{ url_for('home') }}">{{ icon('ph-wallet', 22) }} {{ t("web.title") }}</a>
+    {% set items = [
+      ("home", "home", "ph-house", "web.nav_home"),
+      ("activity", "activity", "ph-list-bullets", "web.nav_activity"),
+      ("budgets", "budgets", "ph-chart-pie-slice", "web.nav_budgets"),
+      ("goals", "goals", "ph-piggy-bank", "web.nav_goals"),
+      ("bills", "bills", "ph-repeat", "web.nav_bills"),
+      ("insights", "insights", "ph-chart-line-up", "web.nav_insights"),
+      ("imports", "imports", "ph-file-arrow-up", "web.nav_imports"),
+      ("settings", "settings", "ph-gear", "web.nav_settings"),
+    ] %}
+    {% for key, route, ic, label in items %}
+      {% if has_route(route) %}
+      <a href="{{ url_for(route) }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ t(label) }}</span></a>
+      {% endif %}
+    {% endfor %}
+    <div class="sidebar-foot">
+      <a class="btn btn-primary btn-block" href="{{ url_for('operation_new') }}">{{ icon('ph-plus') }} {{ t("web.add_operation") }}</a>
+      <div class="theme-switch" role="group" aria-label="{{ t('web.theme') }}">
+        <button type="button" data-mode="">{{ t("web.theme_system") }}</button>
+        <button type="button" data-mode="light">{{ t("web.theme_light") }}</button>
+        <button type="button" data-mode="dark">{{ t("web.theme_dark") }}</button>
+      </div>
+      <div class="muted small">Escarcelle {{ version }} · <a href="/api/docs">API</a></div>
+    </div>
+  </nav>
+  <main>
+    {% if flash %}<div class="toast">{{ icon('ph-check-circle') }} {{ t("web.ok_" ~ flash) }}</div>{% endif %}
+    {% if error %}<div class="toast toast-error">{{ icon('ph-warning') }} {{ t("web.err_" ~ error) if ("web.err_" ~ error) != t("web.err_" ~ error) else error }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<script>
+  document.querySelectorAll(".theme-switch button").forEach(b => b.addEventListener("click", () => {
+    const m = b.dataset.mode;
+    if (m) document.documentElement.dataset.theme = m; else delete document.documentElement.dataset.theme;
+    try { m ? localStorage.setItem("theme", m) : localStorage.removeItem("theme"); } catch (e) {}
+  }));
+</script>
+</body>
+</html>

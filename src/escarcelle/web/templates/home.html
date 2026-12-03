@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bar, op_row, state_note with context %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <div class="muted">{{ t("web.household") }} · {{ month_label(today) }}</div>
+    <h1>{{ household.name or t("web.title") }}</h1>
+  </div>
+</header>
+
+<div class="grid-2">
+  <section class="card">
+    {% if envelope %}
+      {% set spent, limit = envelope %}
+      <div class="kicker">{{ t("web.left_together") }}</div>
+      <div class="hero">{{ money([limit - spent, 0] | max) }}</div>
+      <div class="muted">{{ t("web.per_day", amount=money(([limit - spent, 0] | max) // ([days_left, 1] | max), False), days=days_left) }}</div>
+      {{ bar(spent / limit if limit else 1, spent > limit, (today.day) / ((month.end - month.start).days), 8) }}
+      <div class="row-between muted small"><span>{{ t("web.spent", amount=money(spent, False)) }}</span><span>{{ t("web.of", amount=money(limit, False)) }}</span></div>
+    {% else %}
+      <div class="kicker">{{ t("web.spent_month") }}</div>
+      <div class="hero">{{ money(spent) }}</div>
+      <a class="btn btn-ghost" href="{{ url_for('budgets') }}">{{ t("web.set_budgets") }}</a>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="kicker">{{ t("web.split_title") }}</div>
+    <div class="persons">
+      {% for p in lookups.active_persons %}
+        <div><div class="muted small">{{ p.name }}</div><div class="stat">{{ money(by_person.get(p.id, 0), False) }}</div></div>
+      {% endfor %}
+    </div>
+    {% set b = balance.balances %}
+    {% if balance.suggestions %}
+      {% for s in balance.suggestions %}
+        <form method="post" action="{{ url_for('settle') }}" class="row-between">
+          <span>{{ t("web.owes", debtor=lookups.person[s.from_person].name if s.from_person in lookups.person else '?', creditor=lookups.person[s.to_person].name if s.to_person in lookups.person else '?', amount=money(s.amount)) }}</span>
+          <input type="hidden" name="from_person" value="{{ s.from_person }}"><input type="hidden" name="to_person" value="{{ s.to_person }}">
+          <input type="hidden" name="amount" value="{{ s.amount }}">
+          <button class="btn btn-ghost" type="submit">{{ t("web.settle") }}</button>
+        </form>
+      {% endfor %}
+    {% else %}
+      <p class="muted">{{ t("web.square") }}</p>
+    {% endif %}
+  </section>
+</div>
+
+<div class="grid-2">
+  <section>
+    <div class="section-head"><h2>{{ t("web.watch_list") }}</h2><a href="{{ url_for('budgets') }}">{{ t("web.all_budgets") }}</a></div>
+    {% if not watch %}<p class="muted">{{ t("web.no_limits") }}</p>{% endif %}
+    {% for s in watch %}
+      {% set line = lookups.line[s.budget_line_id] %}
+      <a class="line-row" href="{{ url_for('line_detail', line_id=line.id) }}">
+        <span class="tile">{{ icon(line.icon) }}</span>
+        <span class="grow">
+          <span class="row-between"><span>{{ line.name }}</span>
+            <span class="{{ 'hi' if s.state != 'ok' else 'muted' }} small">{% if s.state == "exceeded" %}{{ t("web.over_by", amount=money(-s.remaining, False)) }}{% else %}{{ t("web.left", amount=money(s.remaining, False)) }}{% endif %}</span></span>
+          {{ bar(s.consumed / s.amount if s.amount else 1, s.state == "exceeded", None, 4) }}
+        </span>
+      </a>
+    {% endfor %}
+
+    <div class="section-head"><h2>{{ t("web.upcoming_bills") }}</h2><a href="{{ url_for('bills') }}">{{ t("web.all_bills") }}</a></div>
+    {% if not dues %}<p class="muted">{{ t("web.bills_all_paid") }}</p>{% endif %}
+    {% for d in dues %}
+      <div class="line-row"><span class="tile">{{ icon(d.recurring.icon or (lookups.line[d.recurring.budget_line_id].icon if d.recurring.budget_line_id in lookups.line else None)) }}</span>
+        <span class="grow">{{ d.recurring.name }}<br><span class="muted small">{{ t("web.due_on", date=day(d.due)) }}</span></span>
+        <span class="amount">{{ money(d.recurring.amount) }}</span></div>
+    {% endfor %}
+  </section>
+
+  <section>
+    <div class="section-head"><h2>{{ t("web.recent") }}</h2><a href="{{ url_for('activity') }}">{{ t("web.all_activity") }}</a></div>
+    {% if not recent %}<p class="muted">{{ t("web.empty") }}</p>{% endif %}
+    {% for o in recent %}{{ op_row(o, lookups, True) }}{% endfor %}
+    <p class="muted small">{{ t("web.devices") }} : {{ device_count }} · {{ t("web.revision") }} {{ revision }}</p>
+  </section>
+</div>
+{% endblock %}

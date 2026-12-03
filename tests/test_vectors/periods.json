@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "window_for": [
+    {"period": "week", "date": "2026-11-24", "start": "2026-11-23", "end": "2026-11-30"},
+    {"period": "week", "date": "2026-11-29", "start": "2026-11-23", "end": "2026-11-30"},
+    {"period": "week", "date": "2026-11-30", "start": "2026-11-30", "end": "2026-12-07"},
+    {"period": "week", "date": "2026-12-31", "start": "2026-12-28", "end": "2027-01-04"},
+    {"period": "month", "date": "2026-02-15", "start": "2026-02-01", "end": "2026-03-01"},
+    {"period": "month", "date": "2026-12-31", "start": "2026-12-01", "end": "2027-01-01"},
+    {"period": "quarter", "date": "2026-11-24", "start": "2026-10-01", "end": "2027-01-01"},
+    {"period": "quarter", "date": "2026-03-31", "start": "2026-01-01", "end": "2026-04-01"},
+    {"period": "year", "date": "2026-06-30", "start": "2026-01-01", "end": "2027-01-01"}
+  ],
+  "shift": [
+    {"period": "month", "start": "2026-11-01", "end": "2026-12-01", "steps": -1, "expected_start": "2026-10-01", "expected_end": "2026-11-01"},
+    {"period": "month", "start": "2026-01-01", "end": "2026-02-01", "steps": -1, "expected_start": "2025-12-01", "expected_end": "2026-01-01"},
+    {"period": "quarter", "start": "2026-10-01", "end": "2027-01-01", "steps": 1, "expected_start": "2027-01-01", "expected_end": "2027-04-01"},
+    {"period": "week", "start": "2026-11-23", "end": "2026-11-30", "steps": -2, "expected_start": "2026-11-09", "expected_end": "2026-11-16"},
+    {"period": "custom", "start": "2026-07-01", "end": "2026-08-01", "steps": 1, "expected_start": "2026-08-01", "expected_end": "2026-09-01"}
+  ],
+  "elapsed_days": [
+    {"start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-24", "days": 24},
+    {"start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-01", "days": 1},
+    {"start": "2026-11-01", "end": "2026-12-01", "today": "2026-12-15", "days": 30},
+    {"start": "2026-11-01", "end": "2026-12-01", "today": "2026-10-31", "days": null}
+  ],
+  "div_round": [
+    {"numerator": 945000, "denominator": 24, "result": 39375},
+    {"numerator": 5, "denominator": 2, "result": 3},
+    {"numerator": -5, "denominator": 2, "result": -3},
+    {"numerator": 7, "denominator": 3, "result": 2},
+    {"numerator": -7, "denominator": 3, "result": -2},
+    {"numerator": 0, "denominator": 7, "result": 0}
+  ]
+}

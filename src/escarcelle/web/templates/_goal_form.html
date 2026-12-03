@@ -1,0 +1,16 @@
+<form method="post" action="{{ url_for('goal_save') }}" class="form compact">
+  <input type="hidden" name="id" value="{{ g.id if g else '' }}">
+  <div class="field-row">
+    <label class="field grow"><span>{{ t("web.name") }}</span><input class="input" name="name" value="{{ g.name if g else '' }}" required></label>
+    <label class="field"><span>{{ t("web.target") }}</span><input class="input amount-input" name="target" value="{{ '%.2f'|format(g.target / 100) if g else '' }}" inputmode="decimal" required></label>
+    <label class="field"><span>{{ t("web.deadline") }}</span><input class="input" type="date" name="deadline" value="{{ g.deadline if g and g.deadline else '' }}"></label>
+    {% if not g %}<label class="field"><span>{{ t("web.already_saved") }}</span><input class="input amount-input" name="saved" inputmode="decimal"></label>{% endif %}
+  </div>
+  <div class="field-row">
+    <select class="input" name="person"><option value="">{{ t("web.shared") }}</option>
+      {% for p in lookups.active_persons %}<option value="{{ p.id }}" {{ 'selected' if g and g.person_id == p.id }}>{{ p.name }}</option>{% endfor %}</select>
+    <div class="icon-pick">{% for name in icons %}<label><input type="radio" name="icon" value="{{ name }}" {{ 'checked' if (g.icon if g else 'ph-piggy-bank') == name }}>{{ icon(name) }}</label>{% endfor %}</div>
+    {% if g %}<label class="check"><input type="checkbox" name="archived" {{ 'checked' if g.archived }}> {{ t("web.archived") }}</label>{% endif %}
+    <button class="btn btn-primary" type="submit">{{ t("web.save") }}</button>
+  </div>
+</form>

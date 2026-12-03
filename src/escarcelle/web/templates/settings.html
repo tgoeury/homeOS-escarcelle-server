@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head"><h1>{{ t("web.nav_settings") }}</h1></header>
+<div class="grid-2">
+<section class="card">
+  <div class="kicker">{{ t("web.household") }}</div>
+  <form method="post" action="{{ url_for('household_save') }}" class="form compact">
+    <label class="field"><span>{{ t("web.name") }}</span><input class="input" name="name" value="{{ household.name }}"></label>
+    <div class="field-row">
+      <label class="field"><span>{{ t("web.currency") }}</span><input class="input" name="currency" value="{{ household.currency }}" size="4" maxlength="3"></label>
+      <label class="field"><span>{{ t("web.language") }}</span><select class="input" name="locale">
+        <option value="fr" {{ 'selected' if household.locale == 'fr' }}>Français</option><option value="en" {{ 'selected' if household.locale == 'en' }}>English</option></select></label>
+      <label class="field"><span>{{ t("web.alert_threshold") }}</span><input class="input" name="alert_threshold_pct" value="{{ household.alert_threshold_pct }}" size="4"></label>
+    </div>
+    <div class="field-row">
+      <label class="field"><span>{{ t("web.match_tolerance") }}</span><input class="input" name="match_tolerance_days" value="{{ household.match_tolerance_days }}" size="4"></label>
+      <label class="field"><span>{{ t("web.goal_warning") }}</span><input class="input" name="goal_warning_days" value="{{ household.goal_warning_days }}" size="4"></label>
+    </div>
+    <label class="field"><span>{{ t("web.public_url") }}</span><input class="input" name="public_url" value="{{ household.public_url or '' }}" placeholder="http://192.168.1.19:8100"></label>
+    <p class="muted small">{{ t("web.public_url_help") }}</p>
+    <fieldset>
+      <legend>{{ t("web.split_rule") }}</legend>
+      {% set custom = household.default_split | length > 0 %}
+      <label class="check"><input type="radio" name="split_mode" value="even" {{ 'checked' if not custom }}> {{ t("web.split_even") }}</label>
+      <label class="check"><input type="radio" name="split_mode" value="custom" {{ 'checked' if custom }}> {{ t("web.split_custom") }}</label>
+      <div class="field-row">{% for p in lookups.active_persons %}
+        <label class="field"><span>{{ p.name }}</span><input class="input" name="split_{{ p.id }}" value="{{ household.default_split.get(p.id, '') }}" size="4"></label>{% endfor %}</div>
+    </fieldset>
+    <button class="btn btn-primary" type="submit">{{ t("web.save") }}</button>
+  </form>
+</section>
+
+<section>
+  <div class="card">
+    <div class="kicker">{{ t("web.persons") }}</div>
+    {% for p in lookups.persons %}
+      <form method="post" action="{{ url_for('person_save') }}" class="field-row">
+        <input type="hidden" name="id" value="{{ p.id }}">
+        <input class="input grow" name="name" value="{{ p.name }}" required>
+        <label class="check"><input type="checkbox" name="active" {{ 'checked' if p.active }}> {{ t("web.active") }}</label>
+        <button class="btn btn-ghost">{{ t("web.save") }}</button>
+      </form>
+    {% endfor %}
+    <form method="post" action="{{ url_for('person_save') }}" class="field-row">
+      <input type="hidden" name="active" value="on">
+      <input class="input grow" name="name" placeholder="{{ t('web.add_person') }}" required><button class="btn btn-secondary">{{ icon('ph-plus') }}</button>
+    </form>
+  </div>
+  <div class="card">
+    <div class="kicker">{{ t("web.accounts") }}</div>
+    {% for a in lookups.accounts %}
+      <form method="post" action="{{ url_for('account_save') }}" class="field-row">
+        <input type="hidden" name="id" value="{{ a.id }}">
+        <input class="input grow" name="name" value="{{ a.name }}" required>
+        <input class="input" name="bank" value="{{ a.bank or '' }}" placeholder="{{ t('web.bank') }}" size="10">
+        <select class="input" name="kind">{% for k in ["checking", "savings", "card", "other"] %}<option value="{{ k }}" {{ 'selected' if a.kind == k }}>{{ t("web.account_" ~ k) }}</option>{% endfor %}</select>
+        <select class="input" name="owner"><option value="">{{ t("web.joint") }}</option>{% for p in lookups.active_persons %}<option value="{{ p.id }}" {{ 'selected' if a.owner_id == p.id }}>{{ p.name }}</option>{% endfor %}</select>
+        <label class="check"><input type="checkbox" name="archived" {{ 'checked' if a.archived }}> {{ t("web.archived") }}</label>
+        <button class="btn btn-ghost">{{ t("web.save") }}</button>
+      </form>
+    {% endfor %}
+    <form method="post" action="{{ url_for('account_save') }}" class="field-row">
+      <input class="input grow" name="name" placeholder="{{ t('web.add_account') }}" required>
+      <select class="input" name="owner"><option value="">{{ t("web.joint") }}</option>{% for p in lookups.active_persons %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+      <button class="btn btn-secondary">{{ icon('ph-plus') }}</button>
+    </form>
+  </div>
+  <div class="card links">
+    <a href="{{ url_for('lines') }}">{{ icon('ph-list-bullets') }} {{ t("web.manage_lines") }}</a>
+    <a href="{{ url_for('pairing_page') }}">{{ icon('ph-qr-code') }} {{ t("web.pair") }}</a>
+    <a href="{{ url_for('devices_page') }}">{{ icon('ph-device-mobile') }} {{ t("web.devices_title") }}</a>
+    <a href="{{ url_for('backups') }}">{{ icon('ph-archive') }} {{ t("web.backups") }}</a>
+    <a href="{{ url_for('conflicts') }}">{{ icon('ph-arrows-left-right') }} {{ t("web.conflicts") }}</a>
+    <a href="{{ url_for('dashboard_export_csv') }}">{{ icon('ph-download-simple') }} {{ t("web.export_csv") }}</a>
+    <a href="{{ url_for('dashboard_export_json') }}">{{ icon('ph-download-simple') }} {{ t("web.export_json") }}</a>
+    {% if has_route('agent_keys') %}<a href="{{ url_for('agent_keys') }}">{{ icon('ph-sparkle') }} {{ t("web.agents") }}</a>{% endif %}
+    <p class="muted small">{{ t("web.pin_on") if pin_enabled else t("web.pin_off") }}</p>
+  </div>
+</section>
+</div>
+{% endblock %}

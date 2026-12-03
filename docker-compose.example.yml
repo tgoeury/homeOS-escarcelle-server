@@ -1,0 +1,25 @@
+# Exemple de déploiement d'Escarcelle (à intégrer au docker-compose homeOS).
+# Données : un seul volume, à inclure dans les sauvegardes du NAS (Hyper Backup).
+services:
+  escarcelle:
+    image: ghcr.io/tgoeury/homeos-escarcelle-serveur:latest
+    container_name: homeos-escarcelle
+    restart: unless-stopped
+    ports:
+      - "8100:8100"
+    volumes:
+      - ./escarcelle_data:/app/data
+    environment:
+      - TZ=Europe/Paris
+      - ESCARCELLE_TIMEZONE=Europe/Paris
+      # Adresse que les téléphones utiliseront (QR d'appairage). Modifiable ensuite dans
+      # le dashboard ; à remplacer par https://… le jour où un reverse proxy est ajouté.
+      - ESCARCELLE_PUBLIC_URL=http://192.168.1.19:8100
+      # Sauvegarde quotidienne à 3 h, 14 quotidiennes + 8 hebdomadaires conservées.
+      - ESCARCELLE_BACKUP_HOUR=3
+    networks:
+      - homeos-net
+
+networks:
+  homeos-net:
+    external: true

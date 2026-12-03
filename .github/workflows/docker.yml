@@ -1,0 +1,192 @@
+name: Docker
+
+# Teste le serveur Escarcelle, puis construit et publie l'image sur GitHub Container Registry.
+#
+#   push sur la branche par défaut  → publie :latest et :sha-<sha>
+#   tag v*                          → publie :1.2.3, :1.2, :1 et :latest
+#   pull request                    → teste et construit les deux architectures SANS publier
+#   déclenchement manuel            → idem push
+#
+# Aucun secret à configurer : GITHUB_TOKEN suffit pour ghcr.io. Le paquet est créé privé au
+# premier push ; le rendre public (ADR-026) se fait une fois pour toutes dans
+# Settings → Packages du dépôt → Change visibility.
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  # amd64 : NAS Synology x86-64 ; arm64 : Raspberry Pi 3 sous OS 64 bits (ADR-026).
+  PLATFORMS: linux/amd64,linux/arm64
+
+jobs:
+  # ── Garde-fou : on ne publie pas une image dont les tests échouent ──────────────────────
+  tests:
+    name: lint, types, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: '0.11.25'
+          enable-cache: true
+
+      - name: Installer Python et les dépendances (uv.lock)
+        run: uv sync --frozen --python 3.12
+
+      - name: ruff
+        run: |
+          uv run ruff check src tests
+          uv run ruff format --check src tests
+
+      - name: mypy (strict)
+        run: uv run mypy src
+
+      - name: pytest (dont les vecteurs de test partagés avec l'app Android)
+        run: uv run pytest
+
+  # ── Construction, test de l'image, publication ──────────────────────────────────────────
+  docker:
+    name: build & push
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # QEMU : nécessaire pour produire la variante arm64 depuis un runner x86.
+      - name: Configurer QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Configurer Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Se connecter à ghcr.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Calculer les tags et labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=ref,event=pr
+            type=sha,format=short
+          labels: |
+            org.opencontainers.image.title=Escarcelle (homeOS)
+            org.opencontainers.image.description=Serveur du budget partagé homeOS : API, synchronisation des téléphones, dashboard
+
+      # Build amd64 seul, chargé dans le démon local pour pouvoir le LANCER. Le cache GHA est
+      # partagé avec le build multi-arch qui suit.
+      - name: Construire l'image amd64 (pour test)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: homeos-escarcelle:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Une image qui se construit mais ne démarre pas n'a aucune valeur.
+      - name: Test de démarrage
+        run: |
+          docker run -d --name smoke -p 8100:8100 -v escarcelle-ci:/app/data homeos-escarcelle:ci
+
+          for i in $(seq 1 30); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8100/health)" = "200" ]; then
+              echo "✓ /health répond après ${i}s"; ok=1; break
+            fi
+            sleep 1
+          done
+          docker logs smoke
+          [ -n "$ok" ] || { echo "::error::le conteneur ne répond pas sur le port 8100"; exit 1; }
+
+          curl -s http://127.0.0.1:8100/health | grep -q '"app":"escarcelle"' \
+            || { echo "::error::/health inattendu"; exit 1; }
+          curl -s http://127.0.0.1:8100/ | grep -q '<title>Escarcelle</title>' \
+            || { echo "::error::dashboard non servi"; exit 1; }
+          echo "✓ dashboard servi"
+
+          # L'API refuse tout appel sans jeton d'appareil (ADR-009).
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8100/api/v1/persons)" = "401" ] \
+            || { echo "::error::l'API répond sans jeton"; exit 1; }
+          echo "✓ jeton exigé"
+
+          # Parcours d'appairage complet : code en ligne de commande → jeton → données.
+          code=$(docker exec smoke escarcelle pair | grep -o '[0-9]\{6\}')
+          token=$(curl -s -X POST http://127.0.0.1:8100/api/v1/pairing/claim \
+            -H 'Content-Type: application/json' -d "{\"code\":\"$code\",\"device_name\":\"ci\"}" \
+            | python3 -c 'import sys, json; print(json.load(sys.stdin)["token"])')
+          lines=$(curl -s -H "Authorization: Bearer $token" http://127.0.0.1:8100/api/v1/budget-lines \
+            | python3 -c 'import sys, json; print(len(json.load(sys.stdin)))')
+          [ "$lines" = "20" ] || { echo "::error::$lines lignes de budget au lieu de 20"; exit 1; }
+          echo "✓ appairage et lignes par défaut"
+
+          docker exec smoke escarcelle backup
+          docker exec smoke sh -c 'ls /app/data/backups/escarcelle-*.tar.gz' \
+            || { echo "::error::sauvegarde absente"; exit 1; }
+          echo "✓ sauvegarde"
+
+          [ "$(docker exec smoke id -u)" = "1000" ] || { echo "::error::le serveur tourne en root"; exit 1; }
+          echo "✓ utilisateur non root"
+          docker rm -f smoke
+
+      # L'image est publique : aucune donnée, configuration ni test ne doit s'y trouver.
+      - name: Vérifier l'absence de données
+        run: |
+          docker run --rm --entrypoint sh homeos-escarcelle:ci -c \
+            'test -z "$(ls -A /app/data)" && test ! -e /app/.env && test ! -e /src/tests' \
+            || { echo "::error::des données ou fichiers privés sont embarqués dans l'image"; exit 1; }
+          echo "✓ image vierge de toute donnée"
+
+      - name: Construire et publier (multi-arch)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ env.PLATFORMS }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+      - name: Récapitulatif
+        if: github.event_name != 'pull_request'
+        run: |
+          {
+            echo "### Image publiée"
+            echo
+            echo '```'
+            echo "${{ steps.meta.outputs.tags }}"
+            echo '```'
+            echo
+            echo "Plateformes : \`${{ env.PLATFORMS }}\`"
+            echo
+            echo '```bash'
+            echo "docker pull ${{ env.IMAGE }}:latest"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

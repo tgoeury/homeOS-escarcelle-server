@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head"><h1>{{ t("web.nav_imports") }}</h1></header>
+<section class="card">
+  <div class="kicker">{{ t("web.import_new") }}</div>
+  <p class="muted small">{{ t("web.import_help") }}</p>
+  <form method="post" action="{{ url_for('import_upload') }}" enctype="multipart/form-data" class="field-row">
+    <input class="input grow" type="file" name="file" accept=".csv,.ofx,.qif,.pdf,.txt" required>
+    <select class="input" name="account"><option value="">{{ t("web.account") }} —</option>
+      {% for a in lookups.accounts if not a.archived %}<option value="{{ a.id }}">{{ a.name }}{% if a.owner_id in lookups.person %} ({{ lookups.person[a.owner_id].name }}){% endif %}</option>{% endfor %}</select>
+    <button class="btn btn-primary" type="submit">{{ icon('ph-file-arrow-up') }} {{ t("web.import_send") }}</button>
+  </form>
+</section>
+<table class="table">
+  <thead><tr><th>{{ t("web.date") }}</th><th>{{ t("web.file") }}</th><th>{{ t("web.account") }}</th><th>{{ t("web.period") }}</th><th class="num">{{ t("web.lines") }}</th><th>{{ t("web.to_review") }}</th></tr></thead>
+  {% for i in imports %}
+  <tr><td>{{ day(i.created_at[:10]) }}</td><td><a href="{{ url_for('import_detail', import_id=i.id) }}">{{ i.filename }}</a> <span class="tag">{{ i.format|upper }}</span></td>
+    <td>{{ lookups.account[i.account_id].name if i.account_id in lookups.account else "—" }}</td>
+    <td class="small muted">{% if i.period_start %}{{ day(i.period_start) }} – {{ day(i.period_end) }}{% endif %}</td>
+    <td class="num">{{ i.line_count }}{% if i.duplicate_count %} <span class="muted small">(+{{ i.duplicate_count }} {{ t("web.duplicates") }})</span>{% endif %}</td>
+    <td>{% if i.to_review %}<span class="hi">{{ i.to_review }}</span>{% else %}<span class="muted">✓</span>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% if not imports %}<p class="muted">{{ t("web.empty") }}</p>{% endif %}
+{% endblock %}

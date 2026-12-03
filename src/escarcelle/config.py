@@ -1,0 +1,57 @@
+"""Réglages techniques, lus dans les variables d'environnement ESCARCELLE_* (ADR-014, ADR-026).
+
+Les réglages métier (devise, partage, seuils…) vivent en base et se modifient depuis le
+dashboard ; seuls restent ici ceux qu'il faut connaître avant d'ouvrir la base.
+"""
+
+from functools import cached_property
+from pathlib import Path
+from typing import Literal
+from zoneinfo import ZoneInfo
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="ESCARCELLE_", env_file=".env", extra="ignore")
+
+    data_dir: Path = Path("data")
+    host: str = "0.0.0.0"
+    port: int = 8100
+    log_level: Literal["debug", "info", "warning", "error"] = "info"
+    # Fuseau du foyer : heure des sauvegardes, affichage des heures dans le dashboard.
+    timezone: str = "Europe/Paris"
+    # Adresse annoncée aux téléphones si le foyer n'en a pas défini (ex. http://192.168.1.19:8100).
+    public_url: str | None = None
+    # Exiger le jeton d'appareil sur l'API. Ne désactiver que pour le développement.
+    require_token: bool = True
+    # Sauvegardes (ADR-015)
+    backup_enabled: bool = True
+    backup_hour: int = Field(default=3, ge=0, le=23)
+    backup_keep_daily: int = Field(default=14, ge=1)
+    backup_keep_weekly: int = Field(default=8, ge=0)
+    # Code PIN facultatif du dashboard (ADR-039) : vide = dashboard ouvert sur le réseau local.
+    dashboard_pin: str | None = None
+    # Pièces jointes (ADR-021)
+    attachment_max_bytes: int = 10 * 1024 * 1024
+
+    @cached_property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.timezone)
+
+    @cached_property
+    def database_path(self) -> Path:
+        return self.data_dir / "escarcelle.db"
+
+    @cached_property
+    def attachments_dir(self) -> Path:
+        return self.data_dir / "attachments"
+
+    @cached_property
+    def backups_dir(self) -> Path:
+        return self.data_dir / "backups"
+
+    def ensure_dirs(self) -> None:
+        for path in (self.data_dir, self.attachments_dir, self.backups_dir):
+            path.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,19 @@
+<form method="post" action="{{ url_for('limit_save') }}" class="form compact">
+  <input type="hidden" name="id" value="{{ row.id if row else '' }}">
+  <input type="hidden" name="line_id" value="{{ line_id }}">
+  <div class="field-row">
+    <select class="input" name="period">
+      {% for p in ["week", "month", "quarter", "year", "custom"] %}<option value="{{ p }}" {{ 'selected' if (row.period if row else 'month') == p }}>{{ t("web.period_" ~ p) }}</option>{% endfor %}
+    </select>
+    <input class="input amount-input" name="amount" value="{{ '%.2f'|format(row.amount / 100) if row else '' }}" placeholder="{{ t('web.amount') }}" inputmode="decimal" required>
+    {% if lookups.active_persons|length > 1 %}
+    <select class="input" name="person"><option value="">{{ t("web.household") }}</option>
+      {% for p in lookups.active_persons %}<option value="{{ p.id }}" {{ 'selected' if row and row.person_id == p.id }}>{{ p.name }}</option>{% endfor %}</select>
+    {% endif %}
+  </div>
+  <div class="field-row">
+    <label class="field"><span class="small muted">{{ t("web.custom_from") }}</span><input class="input" type="date" name="starts_on" value="{{ row.starts_on if row and row.starts_on else '' }}"></label>
+    <label class="field"><span class="small muted">{{ t("web.custom_to") }}</span><input class="input" type="date" name="ends_on" value="{{ row.ends_on if row and row.ends_on else '' }}"></label>
+    <button class="btn btn-primary" type="submit">{{ t("web.save") }}</button>
+  </div>
+</form>

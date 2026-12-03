@@ -1,0 +1,15 @@
+# Rien de personnel ni d'inutile dans l'image (vérifié par la CI).
+.git
+.github
+.venv
+.env
+.env.*
+data
+*.db
+*.db-*
+backups
+tests
+**/__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache

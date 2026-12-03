@@ -1,0 +1,78 @@
+"""Application FastAPI : API REST, dashboard et tâches de fond dans un seul processus."""
+
+import asyncio
+import contextlib
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+from escarcelle import __version__
+from escarcelle.api.routes import agents, files, imports, reports, resources, system
+from escarcelle.config import Settings
+from escarcelle.db.seed import seed
+from escarcelle.db.session import Database, migrate
+from escarcelle.jobs.backup import scheduler
+from escarcelle.web import routes as web
+
+log = logging.getLogger("escarcelle")
+
+
+def prepare(settings: Settings) -> Database:
+    """Dossiers, migrations, données initiales : idempotent, appelé à chaque démarrage."""
+    settings.ensure_dirs()
+    database = Database(settings.database_path)
+    migrate(database.engine)
+    with database.session() as session:
+        if seed(session):
+            log.info("base initialisée : foyer et lignes de budget par défaut créés")
+    return database
+
+
+def create_app(settings: Settings | None = None, *, background: bool = True) -> FastAPI:
+    settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.database = prepare(settings)
+        task = (
+            asyncio.create_task(scheduler(settings))
+            if background and settings.backup_enabled
+            else None
+        )
+        log.info("Escarcelle %s prêt sur le port %d", __version__, settings.port)
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+            app.state.database.engine.dispose()
+
+    app = FastAPI(
+        title="Escarcelle",
+        version=__version__,
+        description="Budget partagé du foyer — brique homeOS. Montants en centimes.",
+        docs_url="/api/docs",
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.include_router(system.router, prefix="/api/v1")
+    # Calculs avant le CRUD : /goals/progress ne doit pas être pris pour /goals/{id}.
+    app.include_router(reports.router, prefix="/api/v1")
+    app.include_router(resources.router, prefix="/api/v1")
+    app.include_router(files.router, prefix="/api/v1")
+    app.include_router(imports.router, prefix="/api/v1")
+    app.include_router(agents.router, prefix="/api/v1")
+    # /health à la racine aussi : HEALTHCHECK Docker et supervision homeOS.
+    app.add_api_route("/health", system.health, methods=["GET"], include_in_schema=False)
+    app.include_router(web.open_router)
+    app.include_router(web.router)
+    app.mount("/static", StaticFiles(directory=Path(web.__file__).parent / "static"), name="static")
+    return app

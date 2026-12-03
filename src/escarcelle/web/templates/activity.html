@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import op_row with context %}
+{% block content %}
+<header class="page-head"><h1>{{ t("web.nav_activity") }}</h1>
+  <a class="btn btn-primary" href="{{ url_for('operation_new') }}">{{ icon('ph-plus') }} {{ t("web.add_operation") }}</a></header>
+<form class="filters" method="get" action="{{ url_for('activity') }}"
+      hx-get="{{ url_for('activity') }}" hx-trigger="input changed delay:300ms from:input[name=q], change" hx-target="#ops" hx-select="#ops" hx-push-url="true">
+  <input class="input" type="search" name="q" value="{{ q }}" placeholder="{{ t('web.search') }}">
+  <select class="input" name="f">
+    <option value="all">{{ t("web.filter_all") }}</option>
+    <option value="shared" {{ 'selected' if f == 'shared' }}>{{ t("web.filter_shared") }}</option>
+    {% for p in lookups.active_persons %}<option value="{{ p.id }}" {{ 'selected' if f == p.id }}>{{ p.name }}</option>{% endfor %}
+    {% for a in lookups.accounts if not a.archived %}<option value="acc:{{ a.id }}" {{ 'selected' if f == 'acc:' ~ a.id }}>{{ a.name }}</option>{% endfor %}
+  </select>
+  <input class="input" type="month" name="mois" value="{{ mois }}">
+  <noscript><button class="btn" type="submit">{{ t("web.filter") }}</button></noscript>
+</form>
+<div id="ops">
+  <div class="row-between muted small"><span>{{ t("web.count", n=total) }}</span><span>{{ t("web.net_spent", amount=money(net)) }}</span></div>
+  {% if not groups %}<p class="muted">{{ t("web.empty") }}</p>{% endif %}
+  {% for d, items in groups.items() %}
+    <h6 class="day">{{ day(d) }}</h6>
+    {% for o in items %}{{ op_row(o, lookups) }}{% endfor %}
+  {% endfor %}
+  {% if pages > 1 %}
+  <div class="pager">
+    {% if page > 1 %}<a href="?q={{ q|urlencode }}&f={{ f }}&mois={{ mois }}&page={{ page - 1 }}">←</a>{% endif %}
+    <span class="muted">{{ page }} / {{ pages }}</span>
+    {% if page < pages %}<a href="?q={{ q|urlencode }}&f={{ f }}&mois={{ mois }}&page={{ page + 1 }}">→</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

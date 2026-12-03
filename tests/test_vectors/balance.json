@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "_comment": "mêmes opérations que budget.json ; op6 (personnelle), op7 (revenu) et op8 (virement) n'entrent pas dans l'équilibre",
+  "source": "budget.json",
+  "settlements": [{"from_person": "b", "to_person": "a", "amount": 1000}],
+  "expected_without_settlements": {"a": 1500, "b": -1500},
+  "expected": {"a": 500, "b": -500},
+  "expected_suggestions": [{"from_person": "b", "to_person": "a", "amount": 500}],
+  "suggestions": [
+    {"balance": {"a": 300, "b": -100, "c": -200}, "expected": [{"from_person": "c", "to_person": "a", "amount": 200}, {"from_person": "b", "to_person": "a", "amount": 100}]},
+    {"balance": {"a": 0, "b": 0}, "expected": []}
+  ]
+}

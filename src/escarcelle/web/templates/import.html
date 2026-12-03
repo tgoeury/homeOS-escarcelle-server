@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head">
+  <h1>{{ imp.filename }}</h1>
+  <a class="btn btn-ghost" href="{{ url_for('imports') }}">{{ icon('ph-arrow-left') }} {{ t("web.nav_imports") }}</a>
+</header>
+<p class="muted">
+  {{ lookups.account[imp.account_id].name if imp.account_id in lookups.account else t("web.no_account") }} ·
+  {% if imp.period_start %}{{ day(imp.period_start) }} – {{ day(imp.period_end) }} · {% endif %}
+  {{ summary.line_count }} {{ t("web.lines") }}{% if summary.duplicate_count %} · {{ summary.duplicate_count }} {{ t("web.duplicates") }}{% endif %}
+  {% if imp.format == "pdf" %}<br><span class="hi">{{ t("web.pdf_generic") }}</span>{% endif %}
+</p>
+<div class="field-row">
+  {% for s in ["matched", "to_confirm", "new", "created", "personal", "ignored"] if summary.counts.get(s) %}
+    <span class="tag">{{ t("web.status_" ~ s) }} · {{ summary.counts[s] }}</span>
+  {% endfor %}
+  {% if summary.counts.get("new") %}
+  <form method="post" action="{{ url_for('import_create_all', import_id=imp.id) }}"><button class="btn btn-primary">{{ icon('ph-check') }} {{ t("web.create_all") }}</button></form>
+  {% endif %}
+</div>
+<table class="table">
+  <thead><tr><th>{{ t("web.date") }}</th><th>{{ t("web.label") }}</th><th class="num">{{ t("web.amount") }}</th><th class="wide">{{ t("web.reconcile") }}</th></tr></thead>
+  {% for line in imp.lines %}
+  <tr>
+    <td class="small">{{ day(line.day) }}</td>
+    <td>{{ line.label }}</td>
+    <td class="num {{ 'hi' if line.amount > 0 }}">{{ "+" if line.amount > 0 else "−" }}{{ money(line.amount | abs) }}</td>
+    <td>
+      {% set act = url_for('import_resolve', import_id=imp.id, line_id=line.id) %}
+      {% if line.status in ["matched", "created"] %}
+        {% set op = ops.get(line.operation_id) %}
+        <span class="tag">{{ t("web.status_" ~ line.status) }}</span>
+        {% if op %}<a href="{{ url_for('operation_edit', op_id=op.id) }}">{{ op.origin or op.note or day(op.day) }}</a>{% endif %}
+        <form method="post" action="{{ act }}" class="inline"><input type="hidden" name="action" value="new"><button class="btn btn-ghost small">{{ t("web.undo") }}</button></form>
+      {% elif line.status in ["personal", "ignored"] %}
+        <span class="muted">{{ t("web.status_" ~ line.status) }}</span>
+        <form method="post" action="{{ act }}" class="inline"><input type="hidden" name="action" value="new"><button class="btn btn-ghost small">{{ t("web.undo") }}</button></form>
+      {% else %}
+        {% if line.status == "to_confirm" %}
+          {% for cid in line.candidates if cid in ops %}{% set c = ops[cid] %}
+            <form method="post" action="{{ act }}" class="inline">
+              <input type="hidden" name="action" value="confirm"><input type="hidden" name="operation_id" value="{{ c.id }}">
+              <button class="btn btn-secondary small">{{ icon('ph-check', 14) }} {{ c.origin or c.note or "?" }} · {{ day(c.day) }}</button>
+            </form>
+          {% endfor %}
+        {% endif %}
+        <form method="post" action="{{ act }}" class="field-row">
+          <input type="hidden" name="action" value="create"><input type="hidden" name="shared_present" value="1">
+          <select class="input" name="line">
+            <option value="">{{ t("web.line") }} —</option>
+            {% for l in lookups.ordered("expense") %}<option value="{{ l.id }}" {{ 'selected' if line.suggested_line_id == l.id }}>{{ lookups.line_label(l.id) }}</option>{% endfor %}
+            {% if line.amount > 0 %}{% for l in lookups.ordered("income") %}<option value="{{ l.id }}" {{ 'selected' if line.suggested_line_id == l.id }}>{{ lookups.line_label(l.id) }}</option>{% endfor %}{% endif %}
+          </select>
+          <label class="check small"><input type="checkbox" name="shared" {{ 'checked' if not (imp.account_id in lookups.account and lookups.account[imp.account_id].owner_id) }}> {{ t("web.shared") }}</label>
+          <button class="btn btn-primary small">{{ t("web.create") }}</button>
+        </form>
+        <form method="post" action="{{ act }}" class="inline"><input type="hidden" name="action" value="personal"><button class="btn btn-ghost small">{{ t("web.status_personal") }}</button></form>
+        <form method="post" action="{{ act }}" class="inline"><input type="hidden" name="action" value="ignored"><button class="btn btn-ghost small">{{ t("web.ignore") }}</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
