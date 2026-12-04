@@ -107,6 +107,9 @@ def test_detail_pages(client: TestClient, seeded: dict[str, Any]) -> None:
         assert client.get(path).status_code == 200, path
     home = client.get("/").text
     assert "Alimentation" in home and "Électricité" in home  # à surveiller, prochaine échéance
+    # Échéance rattachée à une ligne : segment « à venir » sur la barre, déduit du reste.
+    assert "bar-planned" in home and "64\u00a0€ à venir" in home
+    assert 'class="hero">373,60\u00a0€<' in home  # 500 € − 62,40 € dépensés − 64 € à venir
     nav = home[home.index('class="sidebar"') : home.index("sidebar-foot")]
     for label in ("Activité", "Budgets", "Objectifs", "Factures", "Analyses", "Paramètres"):
         assert f"<span>{label}</span>" in nav  # le menu liste toutes les pages
@@ -218,6 +221,7 @@ def test_limits_goals_bills_settings(client: TestClient, seeded: dict[str, Any])
             f"split_{seeded['a']}": "55",
             f"split_{seeded['b']}": "45",
             "public_url": "http://192.168.1.19:8100",
+            "joint_account_mode": "on",
         },
         follow_redirects=False,
     )
@@ -226,6 +230,7 @@ def test_limits_goals_bills_settings(client: TestClient, seeded: dict[str, Any])
     assert (
         household["default_split"] == {seeded["a"]: 55, seeded["b"]: 45}
         and household["locale"] == "en"
+        and household["joint_account_mode"] is True
     )
     assert 'lang="en"' in client.get("/").text and "Left to spend" in client.get("/").text
 

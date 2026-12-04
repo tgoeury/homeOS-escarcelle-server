@@ -23,10 +23,12 @@ def balances(
 
     Dépense partagée : celui qui paie avance le total, chacun doit sa quote-part.
     Remboursement partagé : celui qui l'encaisse doit le total, chacun récupère sa part.
+    Opération d'un compte joint en mode « compte joint » : payée par le pot commun, elle
+    n'entre pas dans l'équilibre (ADR-045).
     """
     result = dict.fromkeys(persons, 0)
     for op in operations:
-        if not op.shared or op.paid_by is None or not op.weights:
+        if not op.shared or op.joint or op.paid_by is None or not op.weights:
             continue
         if op.kind is Kind.EXPENSE:
             sign = 1

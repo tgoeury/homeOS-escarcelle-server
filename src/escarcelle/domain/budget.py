@@ -6,7 +6,9 @@ Règles (specifications.md § 5, ADR-017, ADR-024, ADR-028, ADR-029) :
 - une limite d'une personne compte sa quote-part ;
 - une rallonge (virement entrant de rôle « topup ») augmente la limite du foyer visée,
   pour la seule période qui contient sa date ;
-- les limites d'une même ligne sont indépendantes, sans report.
+- les limites d'une même ligne sont indépendantes, sans report ;
+- les échéances à venir des factures et abonnements (ADR-044) sont comptées à part
+  (`planned`) : elles réduisent le reste à dépenser sans changer l'état de la limite.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -79,6 +81,23 @@ class Operation:
     topup_line_id: str | None = None
     topup_period: PeriodType | None = None
     goal_id: str | None = None
+    # Payée depuis un compte joint en mode « compte joint » (ADR-045) : dépense commune du
+    # foyer, comptée dans les budgets mais hors de l'équilibre entre personnes.
+    joint: bool = False
+
+
+@dataclass(frozen=True)
+class Planned:
+    """Échéance d'une facture ou d'un abonnement pas encore payée (ADR-044).
+
+    `weights` est déjà résolu (règle du foyer) ; vide si l'échéance n'est pas partagée.
+    """
+
+    day: date
+    line_id: str
+    amount: int
+    shared: bool = True
+    weights: Mapping[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -101,6 +120,7 @@ class LimitStatus:
     topup: int
     state: LimitState
     projected: int | None
+    planned: int = 0
 
     @property
     def amount(self) -> int:
@@ -109,6 +129,11 @@ class LimitStatus:
     @property
     def remaining(self) -> int:
         return self.amount - self.consumed
+
+    @property
+    def remaining_after_planned(self) -> int:
+        """Reste une fois payées les échéances à venir de la période."""
+        return self.amount - self.consumed - self.planned
 
 
 def descendants(lines: Iterable[Line], line_id: str) -> set[str]:
@@ -156,6 +181,29 @@ def consumption(
     return total
 
 
+def planned(
+    dues: Iterable[Planned],
+    lines: Sequence[Line],
+    window: Window,
+    line_id: str | None = None,
+    person_id: str | None = None,
+) -> int:
+    """Échéances à venir sur la fenêtre, pour une ligne (ou toutes) et une personne (ou le
+    foyer) ; mêmes règles que `consumption` : seules les échéances partagées comptent."""
+    covered = descendants(lines, line_id) if line_id else None
+    total = 0
+    for due in dues:
+        if not due.shared or not window.contains(due.day):
+            continue
+        if covered is not None and due.line_id not in covered:
+            continue
+        if person_id is None:
+            total += due.amount
+        elif due.weights:
+            total += split_cents(due.amount, due.weights).get(person_id, 0)
+    return total
+
+
 def topups(
     operations: Iterable[Operation], window: Window, period: PeriodType, line_id: str | None
 ) -> int:
@@ -187,8 +235,11 @@ def limit_status(
     day: date,
     today: date,
     alert_threshold_pct: int = 90,
+    dues: Sequence[Planned] = (),
 ) -> LimitStatus:
-    """État de `limit` sur sa période contenant `day` ; la projection utilise `today`."""
+    """État de `limit` sur sa période contenant `day` ; la projection utilise `today`.
+
+    `dues` : échéances à venir, comptées dans `planned` (l'état ne porte que sur le réel)."""
     window = limit_window(limit, day)
     consumed = consumption(operations, lines, window, limit.line_id, limit.person_id)
     topup = (
@@ -203,4 +254,5 @@ def limit_status(
         state = LimitState.OK
     elapsed = elapsed_days(window, today)
     projected = None if elapsed is None else div_round(consumed * window.days, elapsed)
-    return LimitStatus(limit.id, window, consumed, limit.amount, topup, state, projected)
+    upcoming = planned(dues, lines, window, limit.line_id, limit.person_id)
+    return LimitStatus(limit.id, window, consumed, limit.amount, topup, state, projected, upcoming)

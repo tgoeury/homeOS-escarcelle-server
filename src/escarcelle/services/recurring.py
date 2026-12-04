@@ -1,6 +1,7 @@
 """Échéances des factures et abonnements (A-09) — miroir de `core/Recurring.kt` de l'app."""
 
 import calendar
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -8,7 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from escarcelle.db.models import Operation, Recurring
+from escarcelle.domain.budget import Planned
 from escarcelle.domain.periods import PeriodType, Window, window_for
+from escarcelle.domain.sharing import resolve_weights
 
 PERIOD = {
     "weekly": PeriodType.WEEK,
@@ -56,6 +59,67 @@ def next_due(anchor: date, frequency: str, end: date | None, start: date) -> dat
 
 def billing_window(frequency: str, day: date) -> Window:
     return window_for(PERIOD.get(frequency, PeriodType.MONTH), day)
+
+
+def pending(
+    anchor: date,
+    frequency: str,
+    end: date | None,
+    paid_days: Iterable[date],
+    window: Window,
+    today: date,
+) -> list[date]:
+    """Échéances de la fenêtre encore à payer (ADR-044).
+
+    Une échéance est payée si une opération liée tombe dans sa période de facturation (le mois
+    pour une échéance mensuelle…) : un loyer réglé en avance dans le même mois solde
+    l'échéance, un loyer réglé le 30 du mois précédent non. Une échéance non payée reste à
+    venir jusqu'à la fin de sa période de facturation, même si sa date est passée ; après, elle
+    n'est plus attendue.
+    """
+    days = sorted(set(paid_days))
+    out = []
+    for d in occurrences(anchor, frequency, end, window):
+        billing = billing_window(frequency, d)
+        if billing.end > today and not any(billing.contains(p) for p in days):
+            out.append(d)
+    return out
+
+
+def planned_dues(
+    session: Session,
+    window: Window,
+    default_split: Mapping[str, int],
+    persons: Sequence[str],
+    today: date,
+) -> list[Planned]:
+    """Échéances à venir sur `window` des factures actives rattachées à une ligne de budget."""
+    rows = session.scalars(
+        select(Recurring).where(
+            Recurring.deleted_at.is_(None),
+            Recurring.active,
+            Recurring.budget_line_id.is_not(None),
+        )
+    ).all()
+    if not rows:
+        return []
+    paid: dict[str, list[date]] = {}
+    for rec_id, day in session.execute(
+        select(Operation.recurring_id, Operation.day).where(
+            Operation.deleted_at.is_(None), Operation.recurring_id.is_not(None)
+        )
+    ):
+        if rec_id is not None:
+            paid.setdefault(rec_id, []).append(day)
+    weights = resolve_weights(None, default_split, persons) if persons else {}
+    out = []
+    for r in rows:
+        assert r.budget_line_id is not None
+        for d in pending(r.anchor_date, r.frequency, r.end_date, paid.get(r.id, []), window, today):
+            out.append(
+                Planned(d, r.budget_line_id, r.amount, r.shared, weights if r.shared else {})
+            )
+    return out
 
 
 def monthly_equivalent(amount: int, frequency: str) -> int:

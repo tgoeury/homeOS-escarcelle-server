@@ -81,6 +81,8 @@ a.card:hover { box-shadow: var(--shadow), 0 0 0 1px var(--accent); }
 .bar::before { content: ""; position: absolute; left: 0; right: 0; height: var(--h, 6px); border-radius: 4px; background: var(--track); }
 .bar-fill { position: relative; height: var(--h, 6px); border-radius: 4px; background: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 50%, transparent); }
 .bar-fill.over { background: var(--accent-hi); }
+.bar-planned { position: absolute; height: var(--h, 6px); border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.bar-planned.over { background: color-mix(in srgb, var(--accent-hi) 35%, transparent); }
 .bar-marker { position: absolute; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--text); opacity: .7; }
 .ticks { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
 .ticks span { height: 10px; border-radius: 2px; background: var(--track); } .ticks span.on { background: var(--accent); }

@@ -39,6 +39,9 @@ class Household(Synced, Base):
     default_split: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
     # Adresse annoncée aux téléphones (QR, /health) ; vide = adresse vue par le navigateur.
     public_url: Mapped[str | None] = mapped_column(String(200))
+    # Mode « compte joint » (ADR-045) : les opérations d'un compte sans titulaire sont payées
+    # par le pot commun et n'entrent pas dans l'équilibre entre personnes.
+    joint_account_mode: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class Person(Synced, Base):

@@ -11,12 +11,13 @@
 <div class="grid-2">
   <section class="card">
     {% if envelope %}
-      {% set spent, limit = envelope %}
+      {% set spent, planned, limit = envelope %}
+      {% set left = [limit - spent - planned, 0] | max %}
       <div class="kicker">{{ t("web.left_together") }}</div>
-      <div class="hero">{{ money([limit - spent, 0] | max) }}</div>
-      <div class="muted">{{ t("web.per_day", amount=money(([limit - spent, 0] | max) // ([days_left, 1] | max), False), days=days_left) }}</div>
-      {{ bar(spent / limit if limit else 1, spent > limit, (today.day) / ((month.end - month.start).days), 8) }}
-      <div class="row-between muted small"><span>{{ t("web.spent", amount=money(spent, False)) }}</span><span>{{ t("web.of", amount=money(limit, False)) }}</span></div>
+      <div class="hero">{{ money(left) }}</div>
+      <div class="muted">{{ t("web.per_day", amount=money(left // ([days_left, 1] | max), False), days=days_left) }}</div>
+      {{ bar(spent / limit if limit else 1, spent > limit, (today.day) / ((month.end - month.start).days), 8, planned / limit if limit else 0) }}
+      <div class="row-between muted small"><span>{{ t("web.spent", amount=money(spent, False)) }}{% if planned %} · {{ t("web.planned", amount=money(planned, False)) }}{% endif %}</span><span>{{ t("web.of", amount=money(limit, False)) }}</span></div>
     {% else %}
       <div class="kicker">{{ t("web.spent_month") }}</div>
       <div class="hero">{{ money(spent) }}</div>
@@ -58,7 +59,7 @@
         <span class="grow">
           <span class="row-between"><span>{{ line.name }}</span>
             <span class="{{ 'hi' if s.state != 'ok' else 'muted' }} small">{% if s.state == "exceeded" %}{{ t("web.over_by", amount=money(-s.remaining, False)) }}{% else %}{{ t("web.left", amount=money(s.remaining, False)) }}{% endif %}</span></span>
-          {{ bar(s.consumed / s.amount if s.amount else 1, s.state == "exceeded", None, 4) }}
+          {{ bar(s.consumed / s.amount if s.amount else 1, s.state == "exceeded", None, 4, s.planned / s.amount if s.amount else 0) }}
         </span>
       </a>
     {% endfor %}

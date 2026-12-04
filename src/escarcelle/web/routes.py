@@ -51,17 +51,20 @@ def pin_submit(
     return render(request, session, "pin.html", error="pin")
 
 
-def monthly_envelope(statuses: list[dict[str, Any]], lookups: Lookups) -> tuple[int, int] | None:
-    """(consommé, limite) du mois : limite globale, sinon somme des limites des lignes parentes."""
+def monthly_envelope(
+    statuses: list[dict[str, Any]], lookups: Lookups, consumption: dict[str, Any]
+) -> tuple[int, int, int] | None:
+    """(consommé, à venir, limite) du mois : limite globale, sinon somme des limites des lignes
+    parentes (consommé et à venir portent alors sur toutes les lignes, comme sur l'app)."""
     month = [s for s in statuses if s["period"] == "month" and s["person_id"] is None]
     glob = next((s for s in month if s["budget_line_id"] is None), None)
     if glob:
-        return glob["consumed"], glob["amount"]
+        return glob["consumed"], glob["planned"], glob["amount"]
     top = {line.id for line in lookups.top_level()}
     parts = [s for s in month if s["budget_line_id"] in top]
     if not parts:
         return None
-    return sum(s["consumed"] for s in parts), sum(s["amount"] for s in parts)
+    return consumption["total"], consumption["planned"], sum(s["amount"] for s in parts)
 
 
 @router.get("/", response_class=HTMLResponse, name="home")
@@ -101,7 +104,7 @@ def home(request: Request, session: Session = Depends(get_session)) -> HTMLRespo
         "home.html",
         active="home",
         lookups=lookups,
-        envelope=monthly_envelope(statuses, lookups),
+        envelope=monthly_envelope(statuses, lookups, consumption),
         spent=consumption["total"],
         month=month,
         days_left=(month.end - today).days,

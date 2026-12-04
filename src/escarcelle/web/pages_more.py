@@ -364,6 +364,7 @@ async def household_save(request: Request, session: Session = Depends(get_sessio
                 "goal_warning_days": int(form.get("goal_warning_days") or 14),
                 "default_split": split if form.get("split_mode") == "custom" else {},
                 "public_url": none_if_empty((form.get("public_url") or "").strip()),
+                "joint_account_mode": form.get("joint_account_mode") == "on",
             },
         )
     except ValueError as exc:

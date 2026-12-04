@@ -23,7 +23,7 @@
 <a class="card summary" href="{{ url_for('line_detail', line_id='global') }}">
   <div class="kicker">{{ t("web.limits_global") }}</div>
   <div class="row-baseline"><span class="hero-sm">{{ money(consumed, False) }}</span>{% if envelope %}<span class="muted">{{ t("web.of", amount=money(envelope, False)) }}</span>{% endif %}</div>
-  {% if envelope %}{{ bar(consumed / envelope, consumed > envelope) }}{% endif %}
+  {% if envelope %}{{ bar(consumed / envelope, consumed > envelope, None, 6, planned / envelope) }}{% endif %}
   <div class="muted small">{{ t("web.over_count", n=over) if over else t("web.all_within") }}{% if days_left is not none %} · {{ t("web.days_left", n=days_left) }}{% endif %}</div>
 </a>
 
@@ -35,7 +35,7 @@
       <td><a href="{{ url_for('line_detail', line_id=r.line.id) }}">{{ icon(r.line.icon, 16) }} {{ r.line.name }}</a></td>
       <td class="num">{{ money(r.status.consumed if r.status else r.consumed, False) }}</td>
       <td class="num">{{ money(r.status.amount, False) if r.status else "—" }}</td>
-      <td>{% if r.status %}{{ bar(r.status.consumed / r.status.amount if r.status.amount else 1, r.status.state.value == "exceeded", None, 4) }}<div class="small">{{ state_note(r.status) }}</div>{% endif %}</td>
+      <td>{% if r.status %}{{ bar(r.status.consumed / r.status.amount if r.status.amount else 1, r.status.state.value == "exceeded", None, 4, r.status.planned / r.status.amount if r.status.amount else 0) }}<div class="small">{{ state_note(r.status) }}</div>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

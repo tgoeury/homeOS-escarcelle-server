@@ -1,6 +1,10 @@
-{% macro bar(fraction, over=False, marker=None, height=6) -%}
+{% macro bar(fraction, over=False, marker=None, height=6, planned=0) -%}
+{# Barre pleine : dépensé ; segment translucide : échéances à venir (ADR-044) ; trait : aujourd'hui. #}
+{% set filled = [[fraction * 100, 0] | max, 100] | min %}
+{% set ahead = [[planned * 100, 0] | max, 100 - filled] | min %}
 <div class="bar" style="--h: {{ height }}px">
-  <div class="bar-fill{% if over %} over{% endif %}" style="width: {{ [[fraction * 100, 0] | max, 100] | min }}%"></div>
+  <div class="bar-fill{% if over %} over{% endif %}" style="width: {{ filled }}%"></div>
+  {% if ahead > 0 %}<div class="bar-planned{% if fraction + planned > 1 %} over{% endif %}" style="left: {{ filled }}%; width: {{ ahead }}%"></div>{% endif %}
   {% if marker is not none %}<div class="bar-marker" style="left: {{ [[marker * 100, 0] | max, 100] | min }}%"></div>{% endif %}
 </div>
 {%- endmacro %}

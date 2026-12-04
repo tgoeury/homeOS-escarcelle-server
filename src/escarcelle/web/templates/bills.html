@@ -14,7 +14,8 @@
     <tr>
       <td>{{ icon(r.icon or (lookups.line[r.budget_line_id].icon if r.budget_line_id in lookups.line else None), 16) }} <a href="?edit={{ r.id }}">{{ r.name }}</a></td>
       <td class="muted small">{% if d.paid_on %}{{ t("web.paid_on", date=day(d.paid_on)) }}{% elif d.due %}{{ t("web.due_on", date=day(d.due)) }}{% else %}{{ t("web.ended") }}{% endif %}
-        · {{ t("web.shared_lower") if r.shared else (lookups.person[r.paid_by].name if r.paid_by in lookups.person else '') }}</td>
+        · {{ t("web.shared_lower") if r.shared else (lookups.person[r.paid_by].name if r.paid_by in lookups.person else '') }}
+        · {{ lookups.line_label(r.budget_line_id) if r.budget_line_id in lookups.line else t("web.bill_no_line") }}</td>
       <td class="num">{{ "≈ " if r.estimated }}{{ money(r.amount) }}</td>
       <td>{% if d.paid %}<span class="tag">{{ t("web.paid") }}</span>{% elif d.due %}
         <form method="post" action="{{ url_for('bill_paid', bill_id=r.id) }}"><button class="btn btn-ghost" {{ 'disabled' if not r.budget_line_id }}>{{ t("web.mark_paid") }}</button></form>{% endif %}</td>
@@ -41,7 +42,7 @@
       <label class="field"><span class="small muted">{{ t("web.end_date") }}</span><input class="input" type="date" name="end_date" value="{{ r.end_date if r and r.end_date else '' }}"></label>
     </div>
     <div class="field-row">
-      <select class="input" name="line"><option value="">{{ t("web.line") }} —</option>{% for line in lookups.ordered("expense") %}<option value="{{ line.id }}" {{ 'selected' if r and r.budget_line_id == line.id }}>{{ lookups.line_label(line.id) }}</option>{% endfor %}</select>
+      <select class="input" name="line" title="{{ t('web.bill_line_help') }}"><option value="">{{ t("web.line") }} —</option>{% for line in lookups.ordered("expense") %}<option value="{{ line.id }}" {{ 'selected' if r and r.budget_line_id == line.id }}>{{ lookups.line_label(line.id) }}</option>{% endfor %}</select>
       <select class="input" name="paid_by"><option value="">{{ t("web.paid_by") }} —</option>{% for p in lookups.active_persons %}<option value="{{ p.id }}" {{ 'selected' if r and r.paid_by == p.id }}>{{ p.name }}</option>{% endfor %}</select>
       <select class="input" name="account"><option value="">{{ t("web.account") }} —</option>{% for a in lookups.accounts if not a.archived %}<option value="{{ a.id }}" {{ 'selected' if r and r.account_id == a.id }}>{{ a.name }}</option>{% endfor %}</select>
       <label class="check"><input type="checkbox" name="shared" {{ 'checked' if (r.shared if r else True) }}> {{ t("web.shared") }}</label>

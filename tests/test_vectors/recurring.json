@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "_comment": "Échéances des factures et abonnements à venir (ADR-044) : services/recurring.pending et domain.budget.planned. `until` = date de fin de l'échéancier.",
+  "pending": [
+    {"_comment": "loyer mensuel du 5, rien de payé : l'échéance est à venir", "anchor": "2026-01-05", "frequency": "monthly", "until": null, "paid": [], "start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-03", "expected": ["2026-11-05"]},
+    {"_comment": "payé en avance dans le même mois : soldée", "anchor": "2026-01-05", "frequency": "monthly", "until": null, "paid": ["2026-11-02"], "start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-03", "expected": []},
+    {"_comment": "payé le mois précédent : ne solde pas novembre", "anchor": "2026-01-05", "frequency": "monthly", "until": null, "paid": ["2026-10-30"], "start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-03", "expected": ["2026-11-05"]},
+    {"_comment": "date passée mais non payée : reste à venir jusqu'à la fin du mois", "anchor": "2026-01-05", "frequency": "monthly", "until": null, "paid": [], "start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-20", "expected": ["2026-11-05"]},
+    {"_comment": "période de facturation terminée : plus attendue", "anchor": "2026-01-05", "frequency": "monthly", "until": null, "paid": [], "start": "2026-10-01", "end": "2026-11-01", "today": "2026-11-20", "expected": []},
+    {"_comment": "hebdomadaire : chaque semaine non payée compte", "anchor": "2026-11-02", "frequency": "weekly", "until": null, "paid": ["2026-11-03"], "start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-04", "expected": ["2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]},
+    {"_comment": "annuelle déjà payée plus tôt dans l'année", "anchor": "2025-11-15", "frequency": "yearly", "until": null, "paid": ["2026-02-01"], "start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-03", "expected": []},
+    {"_comment": "annuelle non payée cette année", "anchor": "2025-11-15", "frequency": "yearly", "until": null, "paid": ["2025-11-15"], "start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-03", "expected": ["2026-11-15"]},
+    {"_comment": "trimestrielle : le 31 donne le 31 décembre, hors fenêtre de novembre", "anchor": "2026-03-31", "frequency": "quarterly", "until": null, "paid": [], "start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-03", "expected": []},
+    {"_comment": "échéancier terminé avant la fenêtre", "anchor": "2026-01-05", "frequency": "monthly", "until": "2026-10-31", "paid": [], "start": "2026-11-01", "end": "2026-12-01", "today": "2026-11-03", "expected": []}
+  ],
+  "planned": {
+    "_comment": "échéances à venir déjà calculées ; partage 2:1 du foyer ; seules les échéances partagées comptent",
+    "persons": ["a", "b"],
+    "default_split": {"a": 2, "b": 1},
+    "lines": [{"id": "alim", "parent_id": null}, {"id": "courses", "parent_id": "alim"}, {"id": "logement", "parent_id": null}],
+    "dues": [
+      {"date": "2026-11-05", "line_id": "logement", "amount": 90000, "shared": true},
+      {"date": "2026-11-20", "line_id": "courses", "amount": 3001, "shared": true},
+      {"date": "2026-11-10", "line_id": "logement", "amount": 5000, "shared": false},
+      {"date": "2026-12-05", "line_id": "logement", "amount": 90000, "shared": true}
+    ],
+    "cases": [
+      {"_comment": "tout le foyer en novembre ; l'échéance personnelle et celle de décembre sont exclues", "start": "2026-11-01", "end": "2026-12-01", "line_id": null, "person_id": null, "expected": 93001},
+      {"_comment": "une ligne", "start": "2026-11-01", "end": "2026-12-01", "line_id": "logement", "person_id": null, "expected": 90000},
+      {"_comment": "la ligne parente compte ses sous-lignes", "start": "2026-11-01", "end": "2026-12-01", "line_id": "alim", "person_id": null, "expected": 3001},
+      {"_comment": "quote-part de a (2/3), centime restant au plus fort reste : 60 000 + 2 001", "start": "2026-11-01", "end": "2026-12-01", "line_id": null, "person_id": "a", "expected": 62001},
+      {"_comment": "quote-part de b sur le logement", "start": "2026-11-01", "end": "2026-12-01", "line_id": "logement", "person_id": "b", "expected": 30000}
+    ],
+    "limit_status": [
+      {"_comment": "limite globale du mois : l'état ne porte que sur le réel, le reste déduit l'à-venir", "limit": {"id": "G", "line_id": null, "person_id": null, "period": "month", "amount": 100000}, "date": "2026-11-10", "today": "2026-11-10", "consumed": 0, "planned": 93001, "remaining": 100000, "remaining_after_planned": 6999, "state": "ok"}
+    ]
+  }
+}

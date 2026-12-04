@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "_comment": "mêmes opérations que budget.json ; op6 (personnelle), op7 (revenu) et op8 (virement) n'entrent pas dans l'équilibre",
   "source": "budget.json",
   "settlements": [{"from_person": "b", "to_person": "a", "amount": 1000}],
@@ -9,5 +9,13 @@
   "suggestions": [
     {"balance": {"a": 300, "b": -100, "c": -200}, "expected": [{"from_person": "c", "to_person": "a", "amount": 200}, {"from_person": "b", "to_person": "a", "amount": 100}]},
     {"balance": {"a": 0, "b": 0}, "expected": []}
-  ]
+  ],
+  "joint": {
+    "_comment": "mode compte joint (ADR-045) : j1, payée depuis le compte joint, n'entre pas dans l'équilibre ; parts égales de budget.json",
+    "operations": [
+      {"id": "j1", "date": "2026-11-03", "direction": "out", "kind": "expense", "amount": 10000, "shared": true, "paid_by": "a", "joint": true, "allocations": [{"line_id": "courses", "amount": 10000}]},
+      {"id": "j2", "date": "2026-11-04", "direction": "out", "kind": "expense", "amount": 6000, "shared": true, "paid_by": "b", "allocations": [{"line_id": "courses", "amount": 6000}]}
+    ],
+    "expected": {"a": -3000, "b": 3000}
+  }
 }

@@ -15,9 +15,11 @@ from escarcelle.domain.budget import (
     Limit,
     Line,
     Operation,
+    Planned,
     TransferRole,
     consumption,
     limit_status,
+    planned,
 )
 from escarcelle.domain.goals import goal_progress
 from escarcelle.domain.labels import normalize_label
@@ -31,6 +33,7 @@ from escarcelle.domain.periods import (
     window_for,
 )
 from escarcelle.domain.sharing import resolve_weights, split_cents
+from escarcelle.services.recurring import pending
 
 VECTORS = Path(__file__).parent / "test_vectors"
 
@@ -140,6 +143,7 @@ def operations_of(data: dict[str, Any]) -> list[Operation]:
                 topup_line_id=o.get("topup_line_id"),
                 topup_period=PeriodType(o["topup_period"]) if o.get("topup_period") else None,
                 goal_id=o.get("goal_id"),
+                joint=o.get("joint", False),
             )
         )
     return ops
@@ -201,9 +205,64 @@ def test_balances() -> None:
     assert [s.__dict__ for s in suggest_settlements(result)] == BALANCE["expected_suggestions"]
 
 
+def test_balances_joint_account() -> None:
+    ops = operations_of({**BUDGET, "operations": BALANCE["joint"]["operations"]})
+    assert balances(ops, [], BUDGET["persons"]) == BALANCE["joint"]["expected"]
+
+
 @pytest.mark.parametrize("case", BALANCE["suggestions"])
 def test_suggest_settlements(case: dict[str, Any]) -> None:
     assert [s.__dict__ for s in suggest_settlements(case["balance"])] == case["expected"]
+
+
+# ── échéances à venir ────────────────────────────────────────────────────────────────
+RECURRING = load("recurring.json")
+PLANNED = RECURRING["planned"]
+PLANNED_LINES = [Line(x["id"], x["parent_id"]) for x in PLANNED["lines"]]
+DUES = [
+    Planned(
+        dd(x["date"]),
+        x["line_id"],
+        x["amount"],
+        x["shared"],
+        resolve_weights(None, PLANNED["default_split"], PLANNED["persons"]) if x["shared"] else {},
+    )
+    for x in PLANNED["dues"]
+]
+
+
+@pytest.mark.parametrize("case", RECURRING["pending"], ids=lambda c: c["_comment"])
+def test_pending(case: dict[str, Any]) -> None:
+    result = pending(
+        dd(case["anchor"]),
+        case["frequency"],
+        d(case["until"]),
+        [dd(x) for x in case["paid"]],
+        Window(dd(case["start"]), dd(case["end"])),
+        dd(case["today"]),
+    )
+    assert [x.isoformat() for x in result] == case["expected"]
+
+
+@pytest.mark.parametrize("case", PLANNED["cases"], ids=lambda c: c["_comment"])
+def test_planned(case: dict[str, Any]) -> None:
+    window = Window(dd(case["start"]), dd(case["end"]))
+    result = planned(DUES, PLANNED_LINES, window, case["line_id"], case["person_id"])
+    assert result == case["expected"]
+
+
+@pytest.mark.parametrize("case", PLANNED["limit_status"], ids=lambda c: c["_comment"])
+def test_limit_status_planned(case: dict[str, Any]) -> None:
+    x = case["limit"]
+    lim = Limit(x["id"], PeriodType(x["period"]), x["amount"], x["line_id"], x["person_id"])
+    st = limit_status(lim, [], PLANNED_LINES, dd(case["date"]), dd(case["today"]), 90, DUES)
+    assert (st.consumed, st.planned, st.remaining) == (
+        case["consumed"],
+        case["planned"],
+        case["remaining"],
+    )
+    assert st.remaining_after_planned == case["remaining_after_planned"]
+    assert st.state.value == case["state"]
 
 
 # ── goals ────────────────────────────────────────────────────────────────────────────────

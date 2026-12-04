@@ -18,6 +18,7 @@ from escarcelle.domain.budget import (
     descendants,
     limit_status,
     limit_window,
+    planned,
 )
 from escarcelle.domain.periods import (
     PeriodType,
@@ -77,6 +78,7 @@ def budgets(
     day = today if window.contains(today) else window.start
     lookups = Lookups(session)
     snap = calc.snapshot(session, window.start, window.end)
+    upcoming = calc.dues(snap, session, window, today)
     who = person or None
     threshold = snap.household.alert_threshold_pct
     limits = [_domain(r) for r in _limits(session) if r.period == p.value and r.person_id == who]
@@ -84,7 +86,9 @@ def budgets(
     def status(line_id: str | None) -> Any:
         lim = next((x for x in limits if x.line_id == line_id), None)
         return (
-            limit_status(lim, snap.operations, snap.lines, day, today, threshold) if lim else None
+            limit_status(lim, snap.operations, snap.lines, day, today, threshold, upcoming)
+            if lim
+            else None
         )
 
     rows = []
@@ -104,6 +108,7 @@ def budgets(
                 rows.append({"line": child, "child": True, "status": st, "consumed": c})
     glob = status(None)
     consumed = consumption(snap.operations, snap.lines, window, None, who)
+    planned_total = planned(upcoming, snap.lines, window, None, who)
     top_statuses = [r["status"] for r in rows if not r["child"] and r["status"]]
     envelope = glob.amount if glob else (sum(s.amount for s in top_statuses) or None)
     over = sum(
@@ -121,6 +126,7 @@ def budgets(
         offset=offset,
         person=person,
         consumed=consumed,
+        planned=planned_total,
         envelope=envelope,
         over=over,
         days_left=(window.end - today).days if window.contains(today) else None,
@@ -144,13 +150,15 @@ def line_detail(
     ):
         lim = _domain(row)
         current = lim.period is not PeriodType.CUSTOM or limit_window(lim, today).contains(today)
+        day = today if current else (lim.starts_on or today)
         st = limit_status(
             lim,
             snap.operations,
             snap.lines,
-            today if current else (lim.starts_on or today),
+            day,
             today,
             snap.household.alert_threshold_pct,
+            calc.dues(snap, session, limit_window(lim, day), today),
         )
         elapsed = elapsed_days(st.window, today)
         cards.append(

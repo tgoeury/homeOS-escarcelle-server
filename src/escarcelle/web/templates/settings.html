@@ -25,6 +25,8 @@
       <label class="check"><input type="radio" name="split_mode" value="custom" {{ 'checked' if custom }}> {{ t("web.split_custom") }}</label>
       <div class="field-row">{% for p in lookups.active_persons %}
         <label class="field"><span>{{ p.name }}</span><input class="input" name="split_{{ p.id }}" value="{{ household.default_split.get(p.id, '') }}" size="4"></label>{% endfor %}</div>
+      <label class="check"><input type="checkbox" name="joint_account_mode" {{ 'checked' if household.joint_account_mode }}> {{ t("web.joint_mode") }}</label>
+      <p class="muted small">{{ t("web.joint_mode_help") }}</p>
     </fieldset>
     <button class="btn btn-primary" type="submit">{{ t("web.save") }}</button>
   </form>

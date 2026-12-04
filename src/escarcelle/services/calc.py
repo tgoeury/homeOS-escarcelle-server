@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from escarcelle.db.models import (
     HOUSEHOLD_ID,
+    Account,
     BudgetLimit,
     BudgetLine,
     Goal,
@@ -27,14 +28,17 @@ from escarcelle.domain.budget import (
     Limit,
     Line,
     Operation,
+    Planned,
     TransferRole,
     consumption,
     limit_status,
     limit_window,
+    planned,
 )
 from escarcelle.domain.goals import goal_progress
 from escarcelle.domain.periods import PeriodType, Window, shift, window_for
 from escarcelle.domain.sharing import resolve_weights, split_cents
+from escarcelle.services.recurring import planned_dues
 
 
 @dataclass
@@ -53,7 +57,23 @@ def household(session: Session) -> Household:
     return row
 
 
-def to_domain(row: OperationRow, default_split: dict[str, int], persons: list[str]) -> Operation:
+def joint_accounts(session: Session, hh: Household) -> frozenset[str]:
+    """Comptes joints (sans titulaire), si le foyer fonctionne en mode « compte joint »."""
+    if not hh.joint_account_mode:
+        return frozenset()
+    return frozenset(
+        session.scalars(
+            select(Account.id).where(Account.deleted_at.is_(None), Account.owner_id.is_(None))
+        )
+    )
+
+
+def to_domain(
+    row: OperationRow,
+    default_split: dict[str, int],
+    persons: list[str],
+    joint: frozenset[str] = frozenset(),
+) -> Operation:
     shares = {s.person_id: s.weight for s in row.shares}
     return Operation(
         id=row.id,
@@ -69,6 +89,7 @@ def to_domain(row: OperationRow, default_split: dict[str, int], persons: list[st
         topup_line_id=row.topup_line_id,
         topup_period=PeriodType(row.topup_period) if row.topup_period else None,
         goal_id=row.goal_id,
+        joint=row.account_id is not None and row.account_id in joint,
     )
 
 
@@ -86,9 +107,19 @@ def snapshot(session: Session, start: date | None = None, end: date | None = Non
         query = query.where(OperationRow.day >= start)
     if end is not None:
         query = query.where(OperationRow.day < end)
-    ops = [to_domain(r, hh.default_split or {}, persons) for r in session.scalars(query)]
+    joint = joint_accounts(session, hh)
+    ops = [to_domain(r, hh.default_split or {}, persons, joint) for r in session.scalars(query)]
     lines = [Line(r.id, r.parent_id) for r in line_rows.values()]
     return Snapshot(hh, persons, lines, line_rows, ops)
+
+
+def dues(
+    snap: Snapshot, session: Session, window: Window, today: date | None = None
+) -> list[Planned]:
+    """Échéances à venir sur la fenêtre (factures rattachées à une ligne de budget)."""
+    return planned_dues(
+        session, window, snap.household.default_split or {}, snap.persons, today or date.today()
+    )
 
 
 def _limit(row: BudgetLimit) -> Limit:
@@ -126,10 +157,11 @@ def budget_status(
     start = min(w.start for w in windows.values())
     end = max(w.end for w in windows.values())
     snap = snapshot(session, start, end)
+    upcoming = dues(snap, session, Window(start, end), today)
     threshold = snap.household.alert_threshold_pct
     out = []
     for lim in limits:
-        status = limit_status(lim, snap.operations, snap.lines, day, today, threshold)
+        status = limit_status(lim, snap.operations, snap.lines, day, today, threshold, upcoming)
         out.append(
             {
                 "limit_id": lim.id,
@@ -142,6 +174,8 @@ def budget_status(
                 "topup": status.topup,
                 "amount": status.amount,
                 "remaining": status.remaining,
+                "planned": status.planned,
+                "remaining_after_planned": status.remaining_after_planned,
                 "state": status.state.value,
                 "projected": status.projected,
             }
@@ -155,16 +189,19 @@ def consumption_report(
     """Consommation par ligne (sous-lignes incluses dans les parentes) sur [start, end)."""
     window = Window(start, end)
     snap = snapshot(session, start, end)
+    upcoming = dues(snap, session, window)
     lines = sorted(snap.line_rows.values(), key=lambda r: r.position)
     return {
         "window": window_json(window),
         "person_id": person_id,
         "total": consumption(snap.operations, snap.lines, window, None, person_id),
+        "planned": planned(upcoming, snap.lines, window, None, person_id),
         "lines": [
             {
                 "budget_line_id": r.id,
                 "parent_id": r.parent_id,
                 "consumed": consumption(snap.operations, snap.lines, window, r.id, person_id),
+                "planned": planned(upcoming, snap.lines, window, r.id, person_id),
             }
             for r in lines
             if r.kind == "expense"

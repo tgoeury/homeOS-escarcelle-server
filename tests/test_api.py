@@ -272,6 +272,95 @@ def test_budget_scenario(client: TestClient, auth: dict[str, str]) -> None:
     assert insights["by_person"] == {a: 4000 + 7500 - 1000, b: 4000 + 7500 - 1000}
 
 
+def test_recurring_counts_as_planned(client: TestClient, auth: dict[str, str]) -> None:
+    """Une facture rattachée à une ligne compte « à venir » jusqu'à son paiement (ADR-044)."""
+    lines = lines_by_key(client, auth)
+    a = post(client, auth, "/persons", {"name": "A"})["id"]
+    post(client, auth, "/persons", {"name": "B"})
+    post(client, auth, "/budget-limits", {"period": "month", "amount": 200000})
+    post(
+        client,
+        auth,
+        "/budget-limits",
+        {"budget_line_id": lines["housing"], "period": "month", "amount": 100000},
+    )
+    first = date.today().replace(day=1)
+    rent = post(
+        client,
+        auth,
+        "/recurring",
+        {
+            "name": "Loyer",
+            "amount": 90000,
+            "anchor_date": first.isoformat(),
+            "budget_line_id": lines["housing"],
+            "paid_by": a,
+        },
+    )
+    # Sans ligne de budget : jamais comptée dans les budgets.
+    post(
+        client,
+        auth,
+        "/recurring",
+        {"name": "Divers", "amount": 1000, "anchor_date": first.isoformat()},
+    )
+    status = client.get(f"{API}/budget/status", headers=auth).json()["limits"]
+    glob = next(x for x in status if x["budget_line_id"] is None)
+    housing = next(x for x in status if x["budget_line_id"] == lines["housing"])
+    assert (glob["consumed"], glob["planned"]) == (0, 90000)
+    assert glob["remaining_after_planned"] == 110000 and glob["state"] == "ok"
+    assert housing["planned"] == 90000
+
+    # Payée (opération liée) : passe du « à venir » au réel.
+    post(
+        client,
+        auth,
+        "/operations",
+        {
+            **expense(lines["housing"], 90000, paid_by=a, date=first.isoformat()),
+            "source": "recurring",
+            "recurring_id": rent["id"],
+        },
+    )
+    status = client.get(f"{API}/budget/status", headers=auth).json()["limits"]
+    glob = next(x for x in status if x["budget_line_id"] is None)
+    assert (glob["consumed"], glob["planned"]) == (90000, 0)
+
+
+def test_joint_account_mode(client: TestClient, auth: dict[str, str]) -> None:
+    """Mode compte joint : les dépenses du compte joint sortent de l'équilibre (ADR-045)."""
+    lines = lines_by_key(client, auth)
+    a = post(client, auth, "/persons", {"name": "A"})["id"]
+    b = post(client, auth, "/persons", {"name": "B"})["id"]
+    joint = post(client, auth, "/accounts", {"name": "Joint"})["id"]
+    own = post(client, auth, "/accounts", {"name": "Perso A", "owner_id": a})["id"]
+    post(
+        client,
+        auth,
+        "/operations",
+        {**expense(lines["groceries"], 10000, paid_by=a), "account_id": joint},
+    )
+    post(
+        client,
+        auth,
+        "/operations",
+        {**expense(lines["groceries"], 6000, paid_by=a), "account_id": own},
+    )
+    assert client.get(f"{API}/balance", headers=auth).json()["balances"] == {a: 8000, b: -8000}
+
+    household = client.get(f"{API}/household", headers=auth).json()["data"]
+    response = client.put(
+        f"{API}/household", json={**household, "joint_account_mode": True}, headers=auth
+    )
+    assert response.status_code == 200, response.text
+    assert client.get(f"{API}/balance", headers=auth).json()["balances"] == {a: 3000, b: -3000}
+    # Le budget du foyer compte toujours les deux dépenses.
+    consumption = client.get(
+        f"{API}/budget/consumption", params={"from": "2026-11-01", "to": "2026-12-01"}, headers=auth
+    ).json()
+    assert consumption["total"] == 16000
+
+
 def test_delete_line_needs_reassign_or_archive(client: TestClient, auth: dict[str, str]) -> None:
     lines = lines_by_key(client, auth)
     op = post(

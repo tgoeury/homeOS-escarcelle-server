@@ -43,6 +43,7 @@ class HouseholdData(Data):
     goal_warning_days: Annotated[int, Field(ge=0, le=90)] = 14
     default_split: dict[Id, Weight] = Field(default_factory=dict)
     public_url: Annotated[str, StringConstraints(pattern=r"^https?://\S+$")] | None = None
+    joint_account_mode: bool = False
 
 
 class PersonData(Data):

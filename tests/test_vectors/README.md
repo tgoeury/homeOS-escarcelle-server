@@ -17,6 +17,7 @@ Conventions : montants en centimes, dates ISO `AAAA-MM-JJ`, fenêtres semi-ouver
 | `periods.json` | `domain.periods.window_for`, `shift`, `elapsed_days`, `div_round` |
 | `sharing.json` | `domain.sharing.resolve_weights`, `split_cents` |
 | `budget.json` | `domain.budget.consumption`, `limit_status` |
-| `balance.json` | `domain.balance.balances`, `suggest_settlements` |
+| `balance.json` | `domain.balance.balances` (dont le mode compte joint), `suggest_settlements` |
+| `recurring.json` | `services.recurring.pending`, `domain.budget.planned` (échéances à venir) |
 | `goals.json` | `domain.goals.goal_progress` |
 | `normalize.json` | `domain.labels.normalize_label` |
