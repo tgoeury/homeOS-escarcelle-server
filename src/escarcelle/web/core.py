@@ -30,6 +30,20 @@ from escarcelle.sync.engine import _message
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
+
+
+def _asset_version() -> str:
+    """Empreinte des fichiers statiques, ajoutée à leur adresse (`?v=`) : le navigateur
+    recharge le CSS et le JS dès qu'ils changent au lieu de garder l'ancienne copie en cache."""
+    digest = hashlib.sha256()
+    for path in sorted((HERE / "static").glob("*")):
+        if path.is_file():
+            digest.update(path.name.encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+ASSET_VERSION = _asset_version()
 DASHBOARD_DEVICE = "dashboard"
 
 
@@ -136,6 +150,7 @@ def render(
             "household": household,
             "active": active,
             "version": __version__,
+            "asset_version": ASSET_VERSION,
             "has_route": lambda name: _has_route(request, name),
             "flash": request.query_params.get("ok"),
             "error": ctx.pop("error", None) or request.query_params.get("err"),

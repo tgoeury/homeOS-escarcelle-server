@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from escarcelle import __version__
+from escarcelle import __version__, homeos_announce
 from escarcelle.api.routes import agents, files, imports, reports, resources, system
 from escarcelle.config import Settings
 from escarcelle.db.seed import seed
@@ -32,6 +32,27 @@ def prepare(settings: Settings) -> Database:
     return database
 
 
+def announce(settings: Settings) -> None:
+    """Annonce Escarcelle au portail homeOS. Ne lève jamais (cf. homeos_announce)."""
+    public = settings.public_url.rstrip("/") if settings.public_url else None
+    homeos_announce.announce(
+        "budget_central",
+        "Escarcelle",
+        port=settings.port,
+        url=public,
+        health_url=f"{public}/health" if public else None,
+        description="Budget partagé du foyer",
+        category="finance",
+        icon="wallet",
+        order=10,
+        version=__version__,
+        mqtt_host=settings.mqtt_host,
+        mqtt_port=settings.mqtt_port,
+        mqtt_username=settings.mqtt_username,
+        mqtt_password=settings.mqtt_password,
+    )
+
+
 def create_app(settings: Settings | None = None, *, background: bool = True) -> FastAPI:
     settings = settings or Settings()
 
@@ -43,10 +64,14 @@ def create_app(settings: Settings | None = None, *, background: bool = True) -> 
             if background and settings.backup_enabled
             else None
         )
+        if background and settings.mqtt_host:
+            announce(settings)
         log.info("Escarcelle %s prêt sur le port %d", __version__, settings.port)
         try:
             yield
         finally:
+            # Publie "stopped" (attente bornée à 2 s) hors de la boucle d'événements.
+            await asyncio.to_thread(homeos_announce.stop_all)
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):

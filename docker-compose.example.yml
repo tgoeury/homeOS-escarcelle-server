@@ -17,6 +17,9 @@ services:
       - ESCARCELLE_PUBLIC_URL=http://192.168.1.19:8100
       # Sauvegarde quotidienne à 3 h, 14 quotidiennes + 8 hebdomadaires conservées.
       - ESCARCELLE_BACKUP_HOUR=3
+      # Annonce au portail homeOS (cf. portal/README.md). Retirer sur le NAS.
+      - ESCARCELLE_MQTT_HOST=192.168.1.19
+      - HOMEOS_HOST_LABEL=rpi
     networks:
       - homeos-net
 

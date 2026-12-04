@@ -110,6 +110,8 @@ def test_detail_pages(client: TestClient, seeded: dict[str, Any]) -> None:
     # Échéance rattachée à une ligne : segment « à venir » sur la barre, déduit du reste.
     assert "bar-planned" in home and "64\u00a0€ à venir" in home
     assert 'class="hero">373,60\u00a0€<' in home  # 500 € − 62,40 € dépensés − 64 € à venir
+    # CSS et JS versionnés par leur contenu : une mise à jour n'est pas masquée par le cache.
+    assert "escarcelle.css?v=" in home and "htmx.min.js?v=" in home
     nav = home[home.index('class="sidebar"') : home.index("sidebar-foot")]
     for label in ("Activité", "Budgets", "Objectifs", "Factures", "Analyses", "Paramètres"):
         assert f"<span>{label}</span>" in nav  # le menu liste toutes les pages

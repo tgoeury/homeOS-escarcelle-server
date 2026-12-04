@@ -16,6 +16,7 @@ dependencies = [
     "segno>=1.6",
     "tzdata>=2024.1",  # fuseaux horaires sans dépendre de l'image système
     "pdfplumber>=0.11",
+    "paho-mqtt>=2.0",  # annonce au portail homeOS (homeos_announce.py)
 ]
 
 [project.scripts]

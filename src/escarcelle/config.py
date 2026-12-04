@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     dashboard_pin: str | None = None
     # Pièces jointes (ADR-021)
     attachment_max_bytes: int = 10 * 1024 * 1024
+    # Annonce au portail homeOS (registre MQTT, cf. portal/README.md). Vide = pas
+    # d'annonce : sur le NAS, hors de l'écosystème, Escarcelle n'en a pas besoin.
+    mqtt_host: str | None = None
+    mqtt_port: int = 1883
+    mqtt_username: str | None = None
+    mqtt_password: str | None = None
 
     @cached_property
     def tz(self) -> ZoneInfo:
