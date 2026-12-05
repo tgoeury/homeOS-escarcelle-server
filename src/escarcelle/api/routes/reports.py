@@ -71,7 +71,8 @@ def goals_progress(
     return calc.goals_report(session, _today())
 
 
-@router.get("/insights")
+# Nom explicite : « insights » est celui de la page /analyses du dashboard (url_for).
+@router.get("/insights", name="api_insights")
 def insights(
     period: PeriodType = PeriodType.MONTH,
     day: date | None = Query(None, alias="date"),

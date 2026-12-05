@@ -1,5 +1,6 @@
 """Dashboard (phase 5) : chaque page s'affiche, chaque formulaire écrit avec les règles de l'API."""
 
+import re
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
@@ -93,6 +94,14 @@ def test_pages_render(client: TestClient, seeded: dict[str, Any], path: str) -> 
     response = client.get(path)
     assert response.status_code == 200, response.text[:2000]
     assert "<html" in response.text and "Escarcelle" in response.text
+
+
+def test_nav_links_stay_in_dashboard(client: TestClient, seeded: dict[str, Any]) -> None:
+    """Un nom de route API homonyme d'une page détournait le lien du menu vers /api/v1."""
+    nav = client.get("/").text.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]
+    hrefs = re.findall(r'href="([^"]+)"', nav)
+    assert "/analyses" in [h.removeprefix("http://testserver") for h in hrefs]
+    assert not [h for h in hrefs if "/api/v1" in h]
 
 
 def test_detail_pages(client: TestClient, seeded: dict[str, Any]) -> None:
