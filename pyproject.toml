@@ -1,6 +1,6 @@
 [project]
 name = "escarcelle"
-version = "0.10.0"
+version = "0.11.0"
 description = "homeOS — Escarcelle : serveur du budget partagé (API, synchronisation, dashboard)"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -17,6 +17,7 @@ dependencies = [
     "tzdata>=2024.1",  # fuseaux horaires sans dépendre de l'image système
     "pdfplumber>=0.11",
     "paho-mqtt>=2.0",  # annonce au portail homeOS (homeos_announce.py)
+    "httpx>=0.27",  # copie de l'APK Android depuis GitHub Releases (jobs/apk_mirror.py)
 ]
 
 [project.scripts]
@@ -25,7 +26,6 @@ escarcelle = "escarcelle.cli:main"
 [dependency-groups]
 dev = [
     "pytest>=8",
-    "httpx>=0.27",
     "ruff>=0.8",
     "mypy>=1.13",
 ]

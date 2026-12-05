@@ -7,12 +7,13 @@
 {% else %}
 <div class="card table-wrap">
   <table>
-    <thead><tr><th>{{ t("web.device_name") }}</th><th>{{ t("web.device_last_seen") }}</th><th></th></tr></thead>
+    <thead><tr><th>{{ t("web.device_name") }}</th><th>{{ t("web.device_last_seen") }}</th><th>{{ t("web.device_app_version") }}</th><th></th></tr></thead>
     <tbody>
     {% for d in devices %}
       <tr>
         <td>{{ d.name }}{% if d.person %} <span class="muted">· {{ d.person }}</span>{% endif %}</td>
         <td>{{ d.last_seen or t("web.device_never") }}</td>
+        <td>{{ d.app_version or "—" }}{% if d.app_outdated %} <span class="tag">{{ t("web.app_outdated") }}</span>{% endif %}</td>
         <td style="text-align: right">
           {% if d.revoked %}<span class="tag">{{ t("web.device_revoked") }}</span>
           {% else %}

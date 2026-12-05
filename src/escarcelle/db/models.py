@@ -228,6 +228,9 @@ class Device(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Version de l'appli, envoyée par le téléphone dans l'en-tête X-Escarcelle-App (ADR-047).
+    app_version_code: Mapped[int | None] = mapped_column(Integer)
+    app_version_name: Mapped[str | None] = mapped_column(String(40))
 
 
 class PairingCode(Base):

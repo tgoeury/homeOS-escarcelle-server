@@ -41,6 +41,13 @@ class Settings(BaseSettings):
     mqtt_port: int = 1883
     mqtt_username: str | None = None
     mqtt_password: str | None = None
+    # Mise à jour de l'appli Android (ADR-047) : le serveur copie le dernier APK publié sur
+    # GitHub Releases et le sert aux téléphones sur le réseau local.
+    apk_mirror_enabled: bool = True
+    apk_github_repo: str = "tgoeury/homeos-escarcelle-android"
+    apk_check_hours: int = Field(default=6, ge=1)
+    # Facultatif : sans jeton, l'API GitHub accepte 60 requêtes par heure, bien assez.
+    github_token: str | None = None
 
     @cached_property
     def tz(self) -> ZoneInfo:
@@ -57,6 +64,10 @@ class Settings(BaseSettings):
     @cached_property
     def backups_dir(self) -> Path:
         return self.data_dir / "backups"
+
+    @cached_property
+    def apk_dir(self) -> Path:
+        return self.data_dir / "apk"
 
     def ensure_dirs(self) -> None:
         for path in (self.data_dir, self.attachments_dir, self.backups_dir):

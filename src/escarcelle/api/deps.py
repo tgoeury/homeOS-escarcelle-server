@@ -32,6 +32,23 @@ def get_session(database: Database = Depends(get_database)) -> Iterator[Session]
         yield session
 
 
+# Version de l'appli envoyée par le téléphone : « android/<versionCode>/<versionName> ».
+APP_HEADER = "x-escarcelle-app"
+
+
+def _record_app_version(device: Device, header: str | None) -> None:
+    """Mémorise la version de l'appli du téléphone ; n'écrit en base que si elle change."""
+    if not header:
+        return
+    parts = header.strip().split("/", 2)
+    if len(parts) != 3 or not parts[1].isdigit():
+        return
+    code, name = int(parts[1]), parts[2][:40]
+    if device.app_version_code != code or device.app_version_name != name:
+        device.app_version_code = code
+        device.app_version_name = name
+
+
 @dataclass(frozen=True)
 class Caller:
     """Auteur d'une requête : un téléphone appairé, ou le serveur en mode développement."""
@@ -54,6 +71,7 @@ def get_caller(
             now = utcnow()
             if device.last_seen_at is None or now - device.last_seen_at > timedelta(minutes=1):
                 device.last_seen_at = now
+            _record_app_version(device, request.headers.get(APP_HEADER))
             return Caller(device.id, device.person_id, device)
     if not settings.require_token:
         return Caller(SERVER_DEVICE_ID, None, None)

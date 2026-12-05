@@ -5,12 +5,13 @@ partiels. Toute écriture passe par les mêmes règles que l'API (`entities.appl
 propage aux téléphones à leur prochaine synchro.
 """
 
+from datetime import datetime
 from typing import Any
 from urllib.parse import urlencode
 
 import segno
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,7 @@ from escarcelle.config import Settings
 from escarcelle.db.base import current_revision, utcnow, uuid7
 from escarcelle.db.models import Device, Operation, Person
 from escarcelle.domain.periods import PeriodType, window_for
+from escarcelle.jobs import apk_mirror
 from escarcelle.services import calc, pairing
 from escarcelle.services import recurring as rec
 from escarcelle.web import pages_budget, pages_imports, pages_more, pages_ops
@@ -181,6 +183,7 @@ def devices_page(
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
     names = {p.id: p.name for p in session.scalars(select(Person))}
+    latest = apk_mirror.current(settings)
     devices = [
         {
             "id": d.id,
@@ -190,10 +193,21 @@ def devices_page(
             if d.last_seen_at
             else None,
             "revoked": d.revoked_at is not None,
+            **_app_version(d, latest),
         }
         for d in session.scalars(select(Device).order_by(Device.created_at.desc()))
     ]
     return render(request, session, "devices.html", active="settings", devices=devices)
+
+
+def _app_version(device: Device, latest: apk_mirror.ApkInfo | None) -> dict[str, Any]:
+    """Version de l'appli du téléphone, et s'il a la dernière copiée sur le serveur."""
+    return {
+        "app_version": device.app_version_name,
+        "app_outdated": latest is not None
+        and device.app_version_code is not None
+        and device.app_version_code < latest.version_code,
+    }
 
 
 @router.post("/appareils/{device_id}/revoquer", name="device_revoke")
@@ -202,6 +216,76 @@ def device_revoke(
 ) -> Response:
     pairing.revoke(session, device_id)
     return redirect(request, "devices_page", ok="revoked")
+
+
+# ── Appli Android (ADR-047) ─────────────────────────────────────────────────────────────
+def _local_time(iso: str | None, settings: Settings) -> str | None:
+    if not iso:
+        return None
+    try:
+        return datetime.fromisoformat(iso).astimezone(settings.tz).strftime("%d/%m/%Y %H:%M")
+    except ValueError:
+        return None
+
+
+@router.get("/application", response_class=HTMLResponse, name="app_android")
+def app_android(
+    request: Request,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    info = apk_mirror.current(settings)
+    status = apk_mirror.last_status(settings)
+    qr_svg = download_url = None
+    if info is not None:
+        download_url = public_url(request, session, settings) + str(
+            request.url_for("app_android_apk").path
+        )
+        qr_svg = segno.make(download_url, error="m").svg_inline(
+            scale=6, dark="#161826", light="#ffffff", omitsize=True
+        )
+    devices = [
+        {"name": d.name, **_app_version(d, info)}
+        for d in session.scalars(
+            select(Device).where(Device.revoked_at.is_(None)).order_by(Device.name)
+        )
+    ]
+    return render(
+        request,
+        session,
+        "app_android.html",
+        active="settings",
+        info=info,
+        published=_local_time(info.published_at if info else None, settings),
+        fetched=_local_time(info.fetched_at if info else None, settings),
+        checked=_local_time(status.get("checked_at"), settings),
+        check_error=status.get("error"),
+        mirror_enabled=settings.apk_mirror_enabled,
+        repo=settings.apk_github_repo,
+        download_url=download_url,
+        qr_svg=qr_svg,
+        devices=devices,
+    )
+
+
+@router.post("/application/verifier", name="app_android_check")
+def app_android_check(request: Request, settings: Settings = Depends(get_settings)) -> Response:
+    result = apk_mirror.refresh(settings)
+    if not result.ok:
+        return redirect(request, "app_android", err=result.error)
+    return redirect(request, "app_android", ok="apk_updated" if result.updated else "apk_checked")
+
+
+@router.get("/application/escarcelle.apk", name="app_android_apk")
+def app_android_apk(settings: Settings = Depends(get_settings)) -> Response:
+    info = apk_mirror.current(settings)
+    if info is None:
+        return Response(status_code=404)
+    return FileResponse(
+        info.path(settings),
+        media_type="application/vnd.android.package-archive",
+        filename=f"escarcelle-{info.version_name}.apk",
+    )
 
 
 router.include_router(pages_ops.router)

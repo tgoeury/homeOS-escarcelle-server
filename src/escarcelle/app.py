@@ -11,10 +11,11 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from escarcelle import __version__, homeos_announce
-from escarcelle.api.routes import agents, files, imports, reports, resources, system
+from escarcelle.api.routes import agents, app_update, files, imports, reports, resources, system
 from escarcelle.config import Settings
 from escarcelle.db.seed import seed
 from escarcelle.db.session import Database, migrate
+from escarcelle.jobs.apk_mirror import mirror_loop
 from escarcelle.jobs.backup import scheduler
 from escarcelle.web import routes as web
 
@@ -59,11 +60,11 @@ def create_app(settings: Settings | None = None, *, background: bool = True) -> 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.database = prepare(settings)
-        task = (
-            asyncio.create_task(scheduler(settings))
-            if background and settings.backup_enabled
-            else None
-        )
+        tasks = []
+        if background and settings.backup_enabled:
+            tasks.append(asyncio.create_task(scheduler(settings)))
+        if background and settings.apk_mirror_enabled:
+            tasks.append(asyncio.create_task(mirror_loop(settings)))
         if background and settings.mqtt_host:
             announce(settings)
         log.info("Escarcelle %s prêt sur le port %d", __version__, settings.port)
@@ -72,7 +73,7 @@ def create_app(settings: Settings | None = None, *, background: bool = True) -> 
         finally:
             # Publie "stopped" (attente bornée à 2 s) hors de la boucle d'événements.
             await asyncio.to_thread(homeos_announce.stop_all)
-            if task is not None:
+            for task in tasks:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
@@ -95,6 +96,7 @@ def create_app(settings: Settings | None = None, *, background: bool = True) -> 
     app.include_router(files.router, prefix="/api/v1")
     app.include_router(imports.router, prefix="/api/v1")
     app.include_router(agents.router, prefix="/api/v1")
+    app.include_router(app_update.router, prefix="/api/v1")
     # /health à la racine aussi : HEALTHCHECK Docker et supervision homeOS.
     app.add_api_route("/health", system.health, methods=["GET"], include_in_schema=False)
     app.include_router(web.open_router)

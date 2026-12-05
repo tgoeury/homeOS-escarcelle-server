@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ t("web.app_android") }} · {{ t("web.title") }}{% endblock %}
+{% block content %}
+<header class="page-head"><h1>{{ t("web.app_android") }}</h1>
+  {% if mirror_enabled %}<form method="post" action="{{ url_for('app_android_check') }}"><button class="btn btn-secondary">{{ icon('ph-arrow-clockwise') }} {{ t("web.app_check_now") }}</button></form>{% endif %}
+</header>
+<p class="muted">{{ t("web.app_help", repo=repo) if mirror_enabled else t("web.app_mirror_off") }}</p>
+{% if info %}
+<div class="card pairing">
+  <div class="qr" aria-label="QR code">{{ qr_svg | safe }}</div>
+  <div>
+    <div class="kicker">{{ t("web.app_available") }}</div>
+    <div class="code">{{ info.version_name }}</div>
+    <p class="muted">{{ t("web.app_build", code=info.version_code, size=(info.size / 1048576) | round(1)) }}{% if published %} · {{ t("web.app_published", date=published) }}{% endif %}</p>
+    <hr class="rule">
+    <div class="kicker">{{ t("web.app_download") }}</div>
+    <div class="address">{{ download_url }}</div>
+    <p class="muted small" style="margin-top: 8px">{{ t("web.app_download_help") }}</p>
+    <a class="btn btn-primary" href="{{ url_for('app_android_apk') }}">{{ icon('ph-download-simple') }} {{ t("web.app_download") }}</a>
+  </div>
+</div>
+{% if info.notes %}
+<div class="card">
+  <div class="kicker">{{ t("web.app_notes") }}</div>
+  <p style="white-space: pre-wrap">{{ info.notes }}</p>
+</div>
+{% endif %}
+{% else %}
+<p class="muted">{{ t("web.app_none") }}</p>
+{% endif %}
+{% if checked %}<p class="muted small">{{ t("web.app_last_check", date=checked) }}{% if check_error %} · {{ icon('ph-warning') }} {{ check_error }}{% endif %}</p>{% endif %}
+
+<h2>{{ t("web.devices_title") }}</h2>
+{% if not devices %}
+<p class="muted">{{ t("web.devices_none") }}</p>
+{% else %}
+<div class="card table-wrap">
+  <table>
+    <thead><tr><th>{{ t("web.device_name") }}</th><th>{{ t("web.device_app_version") }}</th><th></th></tr></thead>
+    <tbody>
+    {% for d in devices %}
+      <tr>
+        <td>{{ d.name }}</td>
+        <td>{{ d.app_version or t("web.app_version_unknown") }}</td>
+        <td style="text-align: right">{% if d.app_outdated %}<span class="tag">{{ t("web.app_outdated") }}</span>{% elif d.app_version and info %}<span class="muted small">{{ t("web.app_up_to_date") }}</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}
