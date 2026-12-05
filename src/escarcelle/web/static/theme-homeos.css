@@ -1,0 +1,225 @@
+/* Escarcelle — thème « homeOS » : la charte Cyberpunk-Neon des autres services homeOS
+   (dashboards, data broker, portail), appliquée au dashboard quand <html data-theme="homeos">.
+
+   Toutes les couleurs, polices, formes et décors viennent des jetons --hos-* de
+   static/homeos/homeos-tokens.css, copie de la charte de référence
+   (SmartHome/[prod] homeos_theme) posée par son sync.py : une modification de la charte
+   se répercute ici sans toucher à ce fichier. Ce fichier ne fait que dire quel jeton
+   habille quel composant d'Escarcelle ; n'y écrire aucune couleur en dur qui existe
+   dans la charte. */
+
+:root[data-theme="homeos"] {
+  --bg: var(--hos-bg0); --surface: var(--hos-bg2); --text: var(--hos-text);
+  --muted: var(--hos-text-mid); --faint: var(--hos-text-dim);
+  --accent: var(--hos-cyan); --accent-hi: var(--hos-yellow);
+  --accent-soft: var(--hos-cyan-dim); --on-accent-soft: var(--hos-cyan);
+  --divider: var(--hos-border); --track: rgba(0,229,255,0.09);
+  --shadow: none; --radius: 0; --radius-lg: 0;
+  color-scheme: dark;
+}
+
+/* ── Fond : grille, lueurs d'angle, scanlines ─────────────────────────────────────── */
+[data-theme="homeos"] body {
+  font-family: var(--hos-font-hud); font-size: 16px; letter-spacing: .02em;
+  background: var(--hos-bg0);
+}
+[data-theme="homeos"] body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image: var(--hos-corner-tl), var(--hos-corner-br), var(--hos-grid);
+  background-size: 300px 300px, 240px 240px,
+    var(--hos-grid-size) var(--hos-grid-size), var(--hos-grid-size) var(--hos-grid-size);
+  background-position: top left, bottom right, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, repeat, repeat;
+}
+[data-theme="homeos"] body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: var(--hos-scanlines);
+}
+[data-theme="homeos"] .layout { position: relative; z-index: 2; }
+[data-theme="homeos"] ::selection { background: rgba(0,229,255,0.28); color: #fff; }
+[data-theme="homeos"] ::-webkit-scrollbar { width: 6px; height: 6px; }
+[data-theme="homeos"] ::-webkit-scrollbar-track { background: transparent; }
+[data-theme="homeos"] ::-webkit-scrollbar-thumb { background: var(--hos-cyan-dim); }
+
+/* ── Menu latéral ─────────────────────────────────────────────────────────────────── */
+[data-theme="homeos"] .sidebar { background: rgba(10,13,21,0.94); backdrop-filter: blur(4px); }
+[data-theme="homeos"] .sidebar a {
+  font-weight: 600; font-size: 15px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--hos-text-mid); border-left: 3px solid transparent;
+  transition: color var(--hos-transition), background var(--hos-transition);
+}
+[data-theme="homeos"] .sidebar a:hover { color: var(--hos-cyan); background: var(--hos-cyan-dim); }
+[data-theme="homeos"] .sidebar a[aria-current="page"] {
+  color: var(--hos-cyan); background: rgba(0,229,255,0.08);
+  border-left-color: var(--hos-cyan); clip-path: var(--hos-cut-sm);
+}
+[data-theme="homeos"] .sidebar .brand,
+[data-theme="homeos"] .sidebar .brand:hover {
+  font-weight: 700; font-size: 21px; letter-spacing: 4px; color: var(--hos-cyan);
+  text-shadow: var(--hos-glow-cyan); background: none; border-left: 0;
+}
+[data-theme="homeos"] .sidebar a.btn-primary,
+[data-theme="homeos"] .sidebar a.btn-primary:hover { color: var(--hos-bg0); border-left: 0; }
+[data-theme="homeos"] .sidebar a.btn-primary:hover { background: var(--hos-cyan2); }
+[data-theme="homeos"] .sidebar-foot .muted {
+  font-family: var(--hos-font-mono); letter-spacing: 1px; text-transform: none;
+}
+[data-theme="homeos"] .sidebar-foot .muted a { border-left: 0; text-transform: none; letter-spacing: 1px; font-weight: 400; }
+[data-theme="homeos"] .sidebar-foot .muted a:hover { background: none; }
+
+/* ── Titres et textes ─────────────────────────────────────────────────────────────── */
+[data-theme="homeos"] h1 { font-weight: 700; font-size: 30px; letter-spacing: 3px; text-transform: uppercase; }
+[data-theme="homeos"] h1 .icon { color: var(--hos-cyan); filter: drop-shadow(0 0 6px rgba(0,229,255,0.5)); }
+[data-theme="homeos"] h2 {
+  font-family: var(--hos-font-mono); font-weight: 400; font-size: 14px;
+  letter-spacing: var(--hos-title-spacing); text-transform: uppercase; color: rgba(0,229,255,0.7);
+}
+[data-theme="homeos"] h3 { font-weight: 600; letter-spacing: 1px; }
+[data-theme="homeos"] h6.day {
+  font-family: var(--hos-font-mono); font-weight: 400; letter-spacing: var(--hos-label-spacing);
+  color: var(--hos-text-dim);
+}
+[data-theme="homeos"] .kicker {
+  font-family: var(--hos-font-mono); font-size: 12px; letter-spacing: var(--hos-label-spacing);
+  color: var(--hos-cyan);
+}
+[data-theme="homeos"] .hero {
+  font-weight: 700; font-size: 54px; letter-spacing: 1px;
+  color: var(--hos-cyan); text-shadow: var(--hos-glow-cyan);
+}
+[data-theme="homeos"] .hero-sm,
+[data-theme="homeos"] .stat,
+[data-theme="homeos"] .stat-value { font-weight: 700; letter-spacing: 1px; }
+[data-theme="homeos"] .hero-sm { font-size: 30px; }
+[data-theme="homeos"] .stat, [data-theme="homeos"] .stat-value { font-size: 24px; }
+[data-theme="homeos"] .amount,
+[data-theme="homeos"] .num,
+[data-theme="homeos"] .address { font-family: var(--hos-font-mono); letter-spacing: 0; }
+[data-theme="homeos"] .hi { color: var(--hos-yellow); }
+
+/* ── Cartes : liseré néon, coins coupés ───────────────────────────────────────────── */
+[data-theme="homeos"] .card {
+  background: var(--hos-bg2); border: 1px solid var(--hos-border);
+  border-top: 2px solid var(--hos-cyan); clip-path: var(--hos-cut-lg);
+}
+[data-theme="homeos"] a.card { transition: background var(--hos-transition), border-color var(--hos-transition); }
+[data-theme="homeos"] a.card:hover {
+  background: color-mix(in srgb, var(--hos-cyan) 4%, var(--hos-bg2));
+  border-color: rgba(0,229,255,0.35); border-top-color: var(--hos-cyan); box-shadow: none;
+}
+
+/* ── Jauges ───────────────────────────────────────────────────────────────────────── */
+[data-theme="homeos"] .bar::before,
+[data-theme="homeos"] .bar-fill,
+[data-theme="homeos"] .bar-planned,
+[data-theme="homeos"] .ticks span { border-radius: 0; }
+[data-theme="homeos"] .bar-fill { box-shadow: 0 0 10px rgba(0,229,255,0.55); }
+[data-theme="homeos"] .bar-fill.over { background: var(--hos-red); box-shadow: var(--hos-glow-red); }
+[data-theme="homeos"] .bar-planned {
+  background: repeating-linear-gradient(-45deg, rgba(0,229,255,0.4) 0 3px, transparent 3px 6px);
+}
+[data-theme="homeos"] .bar-planned.over {
+  background: repeating-linear-gradient(-45deg, rgba(255,42,109,0.5) 0 3px, transparent 3px 6px);
+}
+[data-theme="homeos"] .bar-marker { background: var(--hos-yellow); opacity: 1; box-shadow: var(--hos-glow-yellow); }
+[data-theme="homeos"] .ticks span.on { box-shadow: 0 0 6px rgba(0,229,255,0.6); }
+
+/* ── Listes d'opérations, tuiles ──────────────────────────────────────────────────── */
+[data-theme="homeos"] .op:hover,
+[data-theme="homeos"] a.line-row:hover { background: rgba(0,229,255,0.05); }
+[data-theme="homeos"] .op-icon,
+[data-theme="homeos"] .tile {
+  border-radius: 0; background: var(--hos-bg3); border: 1px solid var(--hos-border);
+  color: var(--hos-cyan); clip-path: var(--hos-cut-sm);
+}
+
+/* ── Boutons ──────────────────────────────────────────────────────────────────────── */
+[data-theme="homeos"] .btn {
+  font-family: var(--hos-font-hud); font-weight: 600; font-size: 15px;
+  letter-spacing: 1.5px; text-transform: uppercase; clip-path: var(--hos-cut-sm);
+  transition: background var(--hos-transition), color var(--hos-transition);
+}
+[data-theme="homeos"] .btn.small { font-size: 13px; letter-spacing: 1px; }
+[data-theme="homeos"] .btn-primary { background: var(--hos-cyan); color: var(--hos-bg0); border-color: var(--hos-cyan); }
+[data-theme="homeos"] .btn-primary:hover { background: var(--hos-cyan2); }
+[data-theme="homeos"] .btn-secondary { color: var(--hos-cyan); border-color: rgba(0,229,255,0.25); }
+[data-theme="homeos"] .btn-secondary:hover,
+[data-theme="homeos"] .btn-ghost:hover { background: var(--hos-cyan-dim); }
+[data-theme="homeos"] .danger-zone .btn { color: var(--hos-red); border-color: rgba(255,42,109,0.4); background: rgba(255,42,109,0.06); }
+[data-theme="homeos"] .danger-zone .btn:hover { background: rgba(255,42,109,0.18); }
+
+/* ── Formulaires ──────────────────────────────────────────────────────────────────── */
+[data-theme="homeos"] .input {
+  font-family: var(--hos-font-mono); letter-spacing: .5px; text-transform: none;
+  background: rgba(14,18,32,0.9); border: 1px solid rgba(0,229,255,0.2);
+  border-bottom: 2px solid var(--hos-cyan);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+[data-theme="homeos"] .input:focus,
+[data-theme="homeos"] .input:focus-visible {
+  outline: none; border-color: rgba(0,229,255,0.5); border-bottom-color: var(--hos-cyan);
+  background: rgba(0,229,255,0.06);
+}
+[data-theme="homeos"] select.input option { background: var(--hos-bg2); color: var(--hos-text); }
+[data-theme="homeos"] .field,
+[data-theme="homeos"] legend {
+  font-family: var(--hos-font-mono); font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+}
+[data-theme="homeos"] legend { color: var(--hos-cyan); }
+[data-theme="homeos"] fieldset { border-color: var(--hos-border); }
+[data-theme="homeos"] details summary { font-family: var(--hos-font-mono); letter-spacing: 1px; }
+[data-theme="homeos"] .check { accent-color: var(--hos-cyan); }
+[data-theme="homeos"] .icon-pick label svg { border-color: var(--hos-border); }
+[data-theme="homeos"] .icon-pick input:checked + svg { box-shadow: inset 0 0 8px rgba(0,229,255,0.35); }
+
+/* ── Tableaux, étiquettes, messages ───────────────────────────────────────────────── */
+[data-theme="homeos"] .table th {
+  font-family: var(--hos-font-mono); font-weight: 400; letter-spacing: var(--hos-label-spacing);
+  color: var(--hos-text-dim); border-bottom-color: rgba(0,229,255,0.25);
+}
+[data-theme="homeos"] .table td { border-bottom-color: rgba(0,229,255,0.07); }
+[data-theme="homeos"] .table tbody tr:hover td { background: rgba(0,229,255,0.03); }
+[data-theme="homeos"] .tag {
+  background: transparent; border: 1px solid rgba(0,229,255,0.35); color: var(--hos-cyan);
+  font-family: var(--hos-font-mono); letter-spacing: 1px; text-transform: uppercase;
+}
+[data-theme="homeos"] .toast {
+  font-family: var(--hos-font-mono); letter-spacing: 1px; color: var(--hos-cyan);
+  background: rgba(0,229,255,0.06); border: 1px solid rgba(0,229,255,0.3);
+  border-left: 3px solid var(--hos-cyan);
+}
+[data-theme="homeos"] .toast-error {
+  color: var(--hos-red); background: rgba(255,42,109,0.07);
+  border-color: rgba(255,42,109,0.35); border-left-color: var(--hos-red);
+}
+[data-theme="homeos"] .theme-switch button {
+  font-family: var(--hos-font-mono); font-size: 11px; letter-spacing: .5px; text-transform: uppercase;
+}
+[data-theme="homeos"] .theme-switch button[aria-pressed="true"] { text-shadow: var(--hos-glow-cyan); }
+
+/* ── Graphiques SVG ───────────────────────────────────────────────────────────────── */
+[data-theme="homeos"] .chart rect { rx: 0; }
+[data-theme="homeos"] .chart .bar-now { filter: drop-shadow(0 0 4px rgba(0,229,255,0.6)); }
+[data-theme="homeos"] .chart .bar-past { fill: rgba(0,229,255,0.22); }
+[data-theme="homeos"] .chart .bar-over { fill: rgba(255,42,109,0.6); }
+[data-theme="homeos"] .chart .axis { font-family: var(--hos-font-mono); fill: var(--hos-text-dim); }
+[data-theme="homeos"] .chart .budget-line { stroke: var(--hos-yellow); }
+
+/* ── Appairage ────────────────────────────────────────────────────────────────────── */
+[data-theme="homeos"] .qr { clip-path: var(--hos-cut-md); }
+[data-theme="homeos"] .code {
+  font-family: var(--hos-font-mono); color: var(--hos-cyan); text-shadow: var(--hos-glow-cyan);
+}
+[data-theme="homeos"] .rule {
+  background: linear-gradient(to right, transparent, rgba(0,229,255,0.3) 48px, rgba(0,229,255,0.3) calc(100% - 48px), transparent);
+}
+
+/* ── Focus clavier : à l'intérieur, sinon rogné par les coins coupés ──────────────── */
+[data-theme="homeos"] :focus-visible { outline-color: var(--hos-cyan); }
+[data-theme="homeos"] .btn:focus-visible,
+[data-theme="homeos"] .sidebar a:focus-visible,
+[data-theme="homeos"] a.card:focus-visible { outline: 2px solid var(--hos-yellow); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="homeos"] * { transition: none !important; }
+}

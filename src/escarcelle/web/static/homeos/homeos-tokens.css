@@ -1,0 +1,82 @@
+/* ============================================================
+   homeOS — Charte graphique « Cyberpunk-Neon » — JETONS
+   ------------------------------------------------------------
+   SOURCE DE RÉFÉRENCE : SmartHome/[prod] homeos_theme/theme/
+   Les copies présentes dans les projets sont posées par sync.py :
+   ne jamais les modifier sur place (le test du projet le refuse).
+   Modifier ce fichier, puis lancer `python3 sync.py` dans la charte.
+
+   Toutes les variables sont préfixées --hos- : ce fichier se charge
+   dans n'importe quelle page sans toucher à ses propres variables.
+   Polices embarquées (fonts/, licence OFL) : aucun CDN, le réseau
+   local peut être coupé d'Internet.
+   ============================================================ */
+
+/* ── Polices (sous-ensemble latin : français, €, ponctuation) ── */
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 300; font-display: swap;
+             src: url('fonts/rajdhani-300.woff2') format('woff2'); }
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 400; font-display: swap;
+             src: url('fonts/rajdhani-400.woff2') format('woff2'); }
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 600; font-display: swap;
+             src: url('fonts/rajdhani-600.woff2') format('woff2'); }
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 700; font-display: swap;
+             src: url('fonts/rajdhani-700.woff2') format('woff2'); }
+@font-face { font-family: 'Share Tech Mono'; font-style: normal; font-weight: 400; font-display: swap;
+             src: url('fonts/share-tech-mono-400.woff2') format('woff2'); }
+
+/* ── Jetons ─────────────────────────────────────────────────────
+   sync.py lit ce bloc pour générer homeos_theme.py (palette CP,
+   polices, formes) : un jeton par ligne, `--hos-nom: valeur;`.   */
+:root {
+  /* Fonds, du plus profond au plus élevé */
+  --hos-bg0: #060810;
+  --hos-bg1: #0a0d15;
+  --hos-bg2: #0e1220;
+  --hos-bg3: #141828;
+
+  /* Néons — cyan : accent principal ; jaune : accent secondaire, attention ;
+     rouge : alerte, dépassement ; vert : OK, en ligne ; orange : avertissement */
+  --hos-cyan: #00e5ff;
+  --hos-cyan2: #00b8cc;
+  --hos-cyan-dim: rgba(0,229,255,0.12);
+  --hos-yellow: #ffe600;
+  --hos-yellow-dim: rgba(255,230,0,0.10);
+  --hos-red: #ff2a6d;
+  --hos-green: #39ff14;
+  --hos-orange: #ff6b35;
+
+  /* Texte — mid : texte secondaire lisible (contraste AA sur bg0..bg2) ;
+     dim : libellés, légendes, décor */
+  --hos-text: #c8e8ef;
+  --hos-text-mid: rgba(200,232,239,0.68);
+  --hos-text-dim: rgba(200,232,239,0.45);
+  --hos-border: rgba(0,229,255,0.12);
+
+  /* Typographies — hud : titres, valeurs, boutons ; mono : libellés, données */
+  --hos-font-mono: 'Share Tech Mono', 'Courier New', monospace;
+  --hos-font-hud: 'Rajdhani', 'Arial Narrow', sans-serif;
+
+  /* Formes — coins coupés (clip-path) : petit (boutons, champs), moyen, grand (cartes) */
+  --hos-cut-sm: polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px));
+  --hos-cut-md: polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
+  --hos-cut-lg: polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
+
+  /* Halos néon (text-shadow / box-shadow) */
+  --hos-glow-cyan: 0 0 12px rgba(0,229,255,0.45);
+  --hos-glow-yellow: 0 0 12px rgba(255,230,0,0.4);
+  --hos-glow-red: 0 0 12px rgba(255,42,109,0.45);
+
+  /* Décor de fond — grille, lueurs d'angle, scanlines */
+  --hos-grid: linear-gradient(rgba(0,229,255,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,0.025) 1px,transparent 1px);
+  --hos-grid-size: 48px;
+  --hos-corner-tl: radial-gradient(ellipse at top left,rgba(0,229,255,0.08) 0%,transparent 70%);
+  --hos-corner-br: radial-gradient(ellipse at bottom right,rgba(255,230,0,0.05) 0%,transparent 70%);
+  --hos-scanlines: repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.14) 3px,rgba(0,0,0,0.14) 4px);
+
+  /* Libellés HUD : capitales espacées */
+  --hos-label-spacing: 3px;
+  --hos-title-spacing: 4px;
+
+  /* Mouvement */
+  --hos-transition: .15s;
+}

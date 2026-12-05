@@ -87,6 +87,12 @@ Les règles de calcul vivent dans `src/escarcelle/domain/` (fonctions pures). El
 vérifiées par les vecteurs de test `tests/test_vectors/*.json`, que l'app Android exécute
 aussi : toute modification d'un calcul passe par ces fichiers (voir leur README).
 
+Le thème **homeOS** du dashboard s'appuie sur la charte graphique commune des services homeOS,
+dont `src/escarcelle/web/static/homeos/` est une **copie** posée par
+`SmartHome/[prod] homeos_theme/sync.py` (verrou : `homeos-theme.lock.json`). Ne pas la modifier
+ici — `tests/test_homeos_theme.py` le refuse : modifier la charte, puis lancer son `sync.py`.
+L'habillage propre à Escarcelle est dans `static/theme-homeos.css`.
+
 Nouvelle migration après une modification des modèles :
 
 ```bash

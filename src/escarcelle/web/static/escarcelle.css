@@ -1,5 +1,6 @@
 /* Escarcelle — dashboard, système Nocturne (docs/design.md) : thème clair et sombre.
-   Le thème suit le système ; data-theme="dark|light" sur <html> le force (bouton du menu). */
+   Le thème suit le système ; data-theme="dark|light" sur <html> le force (bouton du menu).
+   data-theme="homeos" : charte homeOS, dans theme-homeos.css (chargé après ce fichier). */
 
 :root {
   --bg: #f7f7fb; --surface: #ffffff; --text: #1c1e29; --muted: #595d6c; --faint: #75798c;
@@ -10,7 +11,7 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme]) {
     --bg: #161826; --surface: #232532; --text: #e9e9ed; --muted: #9397ab; --faint: #75798c;
     --accent: #9184d9; --accent-hi: #d2cefd; --accent-soft: #2b2741; --on-accent-soft: #d2cefd;
     --divider: color-mix(in srgb, #e9e9ed 16%, transparent); --track: #3f424d;
@@ -136,6 +137,8 @@ details summary { cursor: pointer; color: var(--accent); }
 .theme-switch { display: inline-flex; border: 1px solid var(--divider); border-radius: var(--radius); overflow: hidden; }
 .theme-switch button { font: inherit; font-size: 12px; padding: 5px 8px; border: 0; background: transparent; color: var(--text); cursor: pointer; }
 .theme-switch button + button { border-left: 1px solid var(--divider); }
+.sidebar-foot .theme-switch { display: flex; flex-wrap: nowrap; } .sidebar-foot .theme-switch button { flex: 1 1 auto; padding-inline: 4px; }
+.theme-switch button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 
 .chart { width: 100%; height: auto; margin-top: 12px; }
 .chart .bar-now { fill: var(--accent); } .chart .bar-past { fill: var(--track); } .chart .bar-over { fill: var(--faint); }

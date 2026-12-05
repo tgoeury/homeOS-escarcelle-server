@@ -1,0 +1,15 @@
+{
+  "_doc": "Copie de la charte graphique homeOS — gérée par SmartHome/[prod] homeos_theme/sync.py. Ne pas modifier ces fichiers ici : modifier la charte, puis lancer sync.py.",
+  "charte": "homeOS Cyberpunk-Neon",
+  "version": "1.0.0",
+  "files": {
+    "src/escarcelle/web/static/homeos/fonts/OFL-Rajdhani.txt": "f62ef357d3a1c3d27edd35a6e1ba350e8a8d13499797964eeadefbf0b3b15d1f",
+    "src/escarcelle/web/static/homeos/fonts/OFL-ShareTechMono.txt": "9d96f445b6e9c701428811d0177f894874f8d6f07ecc30d568c506542368f3ff",
+    "src/escarcelle/web/static/homeos/fonts/rajdhani-300.woff2": "828d4d537471ba0717fec6f6aa717aa6b96dd7aeb35f7e7b6d206775b438982c",
+    "src/escarcelle/web/static/homeos/fonts/rajdhani-400.woff2": "759a9000e47b028799d7a4ca602634a7ac7adf415775df070a335d18d9b66f38",
+    "src/escarcelle/web/static/homeos/fonts/rajdhani-600.woff2": "433a7007e4747a02a790167a6efa2625855f013970ba49b9b739a5d3db8b2601",
+    "src/escarcelle/web/static/homeos/fonts/rajdhani-700.woff2": "5b7e4a6f97163c2636724d4de90304fc895653dcfe64c67a7a22f26331ca5c5f",
+    "src/escarcelle/web/static/homeos/fonts/share-tech-mono-400.woff2": "41e6b9f297f7d9a2df2aaa274092f76d2f72711a15ca455f7f4f4f92caf16b72",
+    "src/escarcelle/web/static/homeos/homeos-tokens.css": "431472c6421f008deadcfe42d636755af48567b5453e2933e1bf905acdfed38b"
+  }
+}

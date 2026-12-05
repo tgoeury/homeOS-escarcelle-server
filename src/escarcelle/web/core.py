@@ -36,9 +36,10 @@ def _asset_version() -> str:
     """Empreinte des fichiers statiques, ajoutée à leur adresse (`?v=`) : le navigateur
     recharge le CSS et le JS dès qu'ils changent au lieu de garder l'ancienne copie en cache."""
     digest = hashlib.sha256()
-    for path in sorted((HERE / "static").glob("*")):
+    static = HERE / "static"
+    for path in sorted(static.rglob("*")):  # dont homeos/ (copie de la charte homeOS)
         if path.is_file():
-            digest.update(path.name.encode())
+            digest.update(path.relative_to(static).as_posix().encode())
             digest.update(path.read_bytes())
     return digest.hexdigest()[:12]
 
