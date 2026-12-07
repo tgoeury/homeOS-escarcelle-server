@@ -327,6 +327,63 @@ def test_recurring_counts_as_planned(client: TestClient, auth: dict[str, str]) -
     assert (glob["consumed"], glob["planned"]) == (90000, 0)
 
 
+def test_autopay_records_reached_dues(client: TestClient, auth: dict[str, str]) -> None:
+    """Une échéance atteinte et non payée est enregistrée par le serveur (ADR-048)."""
+    from escarcelle.jobs.autopay import autopay
+
+    lines = lines_by_key(client, auth)
+    a = post(client, auth, "/persons", {"name": "A"})["id"]
+    own = post(client, auth, "/accounts", {"name": "Perso A", "owner_id": a})["id"]
+
+    def bill(name: str, anchor: date, **extra: Any) -> str:
+        data = {"name": name, "amount": 90000, "anchor_date": anchor.isoformat(), **extra}
+        return str(post(client, auth, "/recurring", data)["id"])
+
+    rent = bill("Loyer", date(2026, 1, 5), budget_line_id=lines["housing"], account_id=own)
+    later = bill("Assurance", date(2026, 1, 20), budget_line_id=lines["housing"])
+    bill("Sans ligne", date(2026, 1, 1))  # pas de ligne : impossible à enregistrer
+    paid = bill("Box", date(2026, 1, 2), budget_line_id=lines["housing"])
+    post(
+        client,
+        auth,
+        "/operations",
+        {
+            **expense(lines["housing"], 90000, paid_by=a, date="2026-12-01"),
+            "source": "recurring",
+            "recurring_id": paid,
+        },
+    )
+
+    with database(client).session() as session:
+        created = autopay(session, date(2026, 12, 7))
+        assert [(o.recurring_id, o.day, o.paid_by) for o in created] == [
+            (rent, date(2026, 12, 5), a)  # payeur : titulaire du compte de la facture
+        ]
+        assert created[0].source == "recurring" and created[0].allocations[0].amount == 90000
+        created_id = created[0].id
+    with database(client).session() as session:
+        assert autopay(session, date(2026, 12, 7)) == []  # idempotent
+        # Le 20, l'assurance tombe à son tour ; le loyer du mois est déjà réglé.
+        assert [o.recurring_id for o in autopay(session, date(2026, 12, 20))] == [later]
+
+    ops = client.get(f"{API}/operations", headers=auth).json()
+    assert sum(1 for o in ops if o["data"]["recurring_id"] == rent) == 1
+
+    # Seconde version du paiement (ADR-050) : refusée par l'API et par le dashboard.
+    again = {
+        **expense(lines["housing"], 90000, paid_by=a, date="2026-12-07"),
+        "source": "recurring",
+        "recurring_id": rent,
+    }
+    response = client.post(f"{API}/operations", json=again, headers=auth)
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["operation_id"] == created_id
+    response = client.post(f"/factures/{rent}/payee", follow_redirects=False)
+    assert "err=" in response.headers["location"]
+    ops = client.get(f"{API}/operations", headers=auth).json()
+    assert sum(1 for o in ops if o["data"]["recurring_id"] == rent) == 1
+
+
 def test_joint_account_mode(client: TestClient, auth: dict[str, str]) -> None:
     """Mode compte joint : les dépenses du compte joint sortent de l'équilibre (ADR-045)."""
     lines = lines_by_key(client, auth)

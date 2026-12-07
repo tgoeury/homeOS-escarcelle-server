@@ -11,7 +11,7 @@ curseur (révision serveur). Règles :
 """
 
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError
@@ -20,18 +20,20 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from escarcelle.api.schemas import Id
-from escarcelle.db.base import current_revision
+from escarcelle.db.base import Synced, current_revision
 from escarcelle.db.models import HOUSEHOLD_ID, SyncConflict
 from escarcelle.entities import (
     BY_NAME,
     ENTITIES,
     ORDER,
     DomainError,
+    DuplicatePayment,
     EntitySpec,
     apply,
     envelope,
     soft_delete,
 )
+from escarcelle.services.recurring import SERVER_DEVICE
 
 MAX_CHANGES = 1000
 DEFAULT_PAGE = 2000
@@ -138,7 +140,41 @@ def _apply_one(
     if change.data is None:
         raise DomainError("upsert sans données")
     data = spec.schema.model_validate(change.data)
-    apply(
+    try:
+        apply(
+            session,
+            spec,
+            obj,
+            change.id,
+            data,
+            updated_at=incoming_at,
+            device_id=device_id,
+            person_id=person_id,
+        )
+    except DuplicatePayment:
+        return _ignore_duplicate_payment(session, spec, obj, change, data, device_id, person_id)
+    session.flush()
+    return ChangeResult(entity=spec.name, id=change.id, status="applied")
+
+
+def _ignore_duplicate_payment(
+    session: Session,
+    spec: EntitySpec,
+    obj: Synced | None,
+    change: Change,
+    data: Any,
+    device_id: str,
+    person_id: str | None,
+) -> ChangeResult:
+    """Seconde opération liée à une échéance déjà payée (ADR-050) : ignorée.
+
+    Elle est gardée comme objet supprimé par le serveur, plus récent que la version du
+    téléphone, et renvoyée comme état retenu (« stale ») : le téléphone remplace sa copie par
+    cette version supprimée, l'opération disparaît de son côté sans erreur à afficher. Un
+    renvoi du même lot retombe sur cet état. L'écart est journalisé comme un conflit.
+    """
+    incoming_at = _ms(change.updated_at)
+    written = apply(
         session,
         spec,
         obj,
@@ -147,9 +183,28 @@ def _apply_one(
         updated_at=incoming_at,
         device_id=device_id,
         person_id=person_id,
+        allow_duplicate_payment=True,
+    )
+    soft_delete(
+        written,
+        updated_at=max(_ms(datetime.now(UTC)), incoming_at + timedelta(milliseconds=1)),
+        device_id=SERVER_DEVICE,
+    )
+    session.add(
+        SyncConflict(
+            entity=spec.name,
+            entity_id=change.id,
+            losing_device_id=device_id,
+            losing_updated_at=incoming_at,
+            winning_device_id=SERVER_DEVICE,
+            winning_updated_at=written.updated_at,
+            losing_data=change.data,
+        )
     )
     session.flush()
-    return ChangeResult(entity=spec.name, id=change.id, status="applied")
+    return ChangeResult(
+        entity=spec.name, id=change.id, status="stale", current=envelope(spec, written)
+    )
 
 
 def _invalid(change: Change, message: str) -> ChangeResult:

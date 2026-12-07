@@ -236,3 +236,47 @@ def test_attachment_flow(client: TestClient) -> None:
     download = client.get(f"/api/v1/attachments/{att}/file", headers=b.headers)
     assert download.content == jpeg
     assert client.get(f"/api/v1/attachments/{uuid7()}/file", headers=b.headers).status_code == 404
+
+
+def test_second_payment_of_a_due_is_ignored(client: TestClient) -> None:
+    """Une seconde opération liée à une échéance déjà payée sur la période est ignorée : le
+    téléphone reçoit une version supprimée de son opération (ADR-050)."""
+    a, b = Phone(client, "A"), Phone(client, "B")
+    a.sync_all()
+    b.sync_all()
+    line = groceries(a)
+    bill = uuid7()
+    rent = {
+        "name": "Loyer",
+        "amount": 90000,
+        "frequency": "monthly",
+        "anchor_date": "2026-01-05",
+        "budget_line_id": line,
+    }
+    paid = {**expense(line, 90000), "date": "2026-12-05", "recurring_id": bill}
+    first, second = uuid7(), uuid7()
+    a.sync([upsert("recurring", bill, 0, **rent), upsert("operation", first, 1, **paid)])
+
+    # B, resté hors ligne, marque aussi l'échéance payée le 7.
+    change = upsert("operation", second, 2, **{**paid, "date": "2026-12-07"})
+    result = b.sync([change])["results"][0]
+    assert result["status"] == "stale"
+    assert result["current"]["meta"]["deleted_at"] is not None
+    assert result["current"]["meta"]["device_id"] == "server"
+
+    def linked() -> list[str]:
+        ops = a.get("/operations")
+        return [o["id"] for o in ops if o["data"]["recurring_id"] == bill]
+
+    assert linked() == [first]
+    with database(client).session() as session:
+        conflict = session.query(SyncConflict).filter_by(entity_id=second).one()
+        assert conflict.winning_device_id == "server"
+
+    # Renvoi du même lot (réponse perdue) : toujours ignorée.
+    assert b.sync([change])["results"][0]["status"] == "stale"
+    assert linked() == [first]
+
+    # Le mois suivant, c'est une nouvelle période : acceptée.
+    january = upsert("operation", uuid7(), 3, **{**paid, "date": "2027-01-05"})
+    assert b.sync([january])["results"][0]["status"] == "applied"

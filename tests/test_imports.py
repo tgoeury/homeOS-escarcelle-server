@@ -202,3 +202,60 @@ def test_dashboard_review(client: TestClient, household: dict[str, Any]) -> None
     )
     assert "ok=saved" in r.headers["location"]
     assert client.get("/releves").status_code == 200
+
+
+def test_statement_replaces_auto_recorded_due(
+    client: TestClient, household: dict[str, Any]
+) -> None:
+    """La ligne du relevé (montant réel) remplace l'échéance enregistrée d'office (ADR-048) ;
+    un paiement saisi à la main, lui, n'est pas doublé (ADR-050)."""
+    from datetime import date
+
+    from escarcelle.db.base import uuid7
+    from escarcelle.db.models import Operation, StatementImport, StatementLine
+    from escarcelle.entities import DuplicatePayment
+    from escarcelle.imports.service import create_operation
+    from escarcelle.jobs.autopay import autopay
+    from tests.conftest import database
+
+    auth, lines = household["auth"], household["lines"]
+    energy = lines["energy"]
+    bill = client.post(
+        f"{API}/recurring",
+        json={
+            "name": "EDF",
+            "amount": 8000,
+            "estimated": True,
+            "anchor_date": "2026-01-10",
+            "budget_line_id": lines["energy"],
+        },
+        headers=auth,
+    ).json()["id"]
+
+    def statement_line(session: Any, amount: int) -> StatementLine:
+        imp = StatementImport(id=uuid7(), filename="r.csv", format="csv", sha256=uuid7())
+        line = StatementLine(
+            id=uuid7(),
+            import_id=imp.id,
+            position=0,
+            day=date(2026, 12, 11),
+            label="PRLV EDF",
+            normalized="edf",
+            amount=amount,
+            fingerprint=uuid7(),
+            status="new",
+            recurring_id=bill,
+        )
+        session.add_all([imp, line])
+        session.flush()
+        return line
+
+    with database(client).session() as session:
+        (auto,) = autopay(session, date(2026, 12, 10))
+        op = create_operation(session, statement_line(session, -8734), energy, None, "dash", None)
+        assert op.amount == 8734
+        assert session.get(Operation, auto.id).deleted_at is not None  # remplacée
+
+        # Le paiement retenu n'est plus celui du serveur : une seconde ligne est refusée.
+        with pytest.raises(DuplicatePayment):
+            create_operation(session, statement_line(session, -8734), energy, None, "dash", None)

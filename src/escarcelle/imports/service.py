@@ -30,9 +30,10 @@ from escarcelle.db.models import (
     StatementLine,
 )
 from escarcelle.domain.labels import normalize_label
-from escarcelle.entities import BY_NAME, DomainError, apply
+from escarcelle.entities import BY_NAME, DomainError, apply, soft_delete
 from escarcelle.imports.parsers import RawLine, parse
 from escarcelle.services import calc
+from escarcelle.services import recurring as rec
 
 LINKED = ("matched", "created")
 
@@ -271,6 +272,15 @@ def create_operation(
         if target
         else [],
     }
+    # Le relevé donne le montant réel : il remplace l'échéance enregistrée d'office par le
+    # serveur (ADR-048), au montant prévu ou estimé. Un paiement saisi par quelqu'un reste, et
+    # la création est alors refusée comme doublon (ADR-050).
+    auto = (
+        rec.payment_in_window(session, line.recurring_id, line.day)
+        if line.recurring_id is not None
+        else None
+    )
+    replaces = auto is not None and auto.device_id == rec.SERVER_DEVICE
     spec = BY_NAME["operation"]
     op = apply(
         session,
@@ -280,7 +290,10 @@ def create_operation(
         spec.schema.model_validate(payload),
         device_id=device_id,
         person_id=person_id,
+        allow_duplicate_payment=replaces,
     )
+    if auto is not None and replaces:
+        soft_delete(auto, device_id=device_id, person_id=person_id)
     line.status, line.operation_id = "created", op.id
     if target is not None:
         _learn(session, line.normalized, target.id, device_id)

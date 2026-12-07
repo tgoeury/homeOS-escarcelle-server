@@ -291,25 +291,28 @@ def bill_paid(request: Request, bill_id: str, session: Session = Depends(get_ses
     r = session.get(Recurring, bill_id)
     if r is None or r.budget_line_id is None:
         return redirect(request, "bills", err="line")
-    write(
-        session,
-        "operation",
-        None,
-        uuid7(),
-        {
-            "date": date.today().isoformat(),
-            "direction": "out",
-            "kind": "expense",
-            "amount": r.amount,
-            "origin": r.name,
-            "account_id": r.account_id,
-            "paid_by": r.paid_by,
-            "shared": r.shared,
-            "source": "recurring",
-            "recurring_id": r.id,
-            "allocations": [{"budget_line_id": r.budget_line_id, "amount": r.amount}],
-        },
-    )
+    try:
+        write(
+            session,
+            "operation",
+            None,
+            uuid7(),
+            {
+                "date": date.today().isoformat(),
+                "direction": "out",
+                "kind": "expense",
+                "amount": r.amount,
+                "origin": r.name,
+                "account_id": r.account_id,
+                "paid_by": r.paid_by,
+                "shared": r.shared,
+                "source": "recurring",
+                "recurring_id": r.id,
+                "allocations": [{"budget_line_id": r.budget_line_id, "amount": r.amount}],
+            },
+        )
+    except ValueError as exc:  # déjà payée sur la période (ADR-050)
+        return redirect(request, "bills", err=str(exc))
     return redirect(request, "bills", ok="paid")
 
 

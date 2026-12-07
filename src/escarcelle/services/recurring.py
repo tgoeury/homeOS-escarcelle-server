@@ -160,3 +160,29 @@ def dues(session: Session, today: date) -> list[Due]:
         due = current[0] if current else next_due(r.anchor_date, r.frequency, r.end_date, today)
         out.append(Due(r, due, paid_on))
     return sorted(out, key=lambda d: (d.due or date.max, d.recurring.name))
+
+
+SERVER_DEVICE = "server"  # appareil des écritures du serveur lui-même (échéances, ADR-048)
+
+
+def payment_in_window(
+    session: Session, recurring_id: str, day: date, exclude_id: str | None = None
+) -> Operation | None:
+    """Opération liée à la facture dans la période de facturation de `day`, s'il y en a une.
+
+    Une échéance se paie une fois par période (ADR-044) : une seconde opération liée dans la
+    même période est un doublon (ADR-050).
+    """
+    r = session.get(Recurring, recurring_id)
+    if r is None:
+        return None
+    window = billing_window(r.frequency, day)
+    query = select(Operation).where(
+        Operation.deleted_at.is_(None),
+        Operation.recurring_id == recurring_id,
+        Operation.day >= window.start,
+        Operation.day < window.end,
+    )
+    if exclude_id is not None:
+        query = query.where(Operation.id != exclude_id)
+    return session.scalars(query.order_by(Operation.day, Operation.id).limit(1)).first()

@@ -226,7 +226,6 @@
   "web.owes": "{debtor} owes {creditor} {amount}",
   "web.pace_ok": "{amount} a day keeps you on track.",
   "web.pace_over": "{amount} over the limit, {days} days before the end.",
-  "web.pace_trending": "At this pace: about {projected}, {over} too much.",
   "web.paid": "Paid",
   "web.paid_by": "Paid by",
   "web.paid_on": "Paid {date}",

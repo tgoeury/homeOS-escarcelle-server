@@ -16,6 +16,7 @@ from escarcelle.config import Settings
 from escarcelle.db.seed import seed
 from escarcelle.db.session import Database, migrate
 from escarcelle.jobs.apk_mirror import mirror_loop
+from escarcelle.jobs.autopay import autopay_loop
 from escarcelle.jobs.backup import scheduler
 from escarcelle.web import routes as web
 
@@ -63,6 +64,8 @@ def create_app(settings: Settings | None = None, *, background: bool = True) -> 
         tasks = []
         if background and settings.backup_enabled:
             tasks.append(asyncio.create_task(scheduler(settings)))
+        if background:
+            tasks.append(asyncio.create_task(autopay_loop(app.state.database, settings)))
         if background and settings.apk_mirror_enabled:
             tasks.append(asyncio.create_task(mirror_loop(settings)))
         if background and settings.mqtt_host:

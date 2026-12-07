@@ -226,7 +226,6 @@
   "web.owes": "{debtor} doit {amount} à {creditor}",
   "web.pace_ok": "{amount} par jour pour rester dans les clous.",
   "web.pace_over": "{amount} au-dessus de la limite, à {days} jours de la fin.",
-  "web.pace_trending": "À ce rythme : environ {projected}, soit {over} de trop.",
   "web.paid": "Payée",
   "web.paid_by": "Payé par",
   "web.paid_on": "Payée le {date}",

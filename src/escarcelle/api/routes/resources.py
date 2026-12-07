@@ -27,6 +27,7 @@ from escarcelle.entities import (
     BY_NAME,
     ENTITIES,
     DomainError,
+    DuplicatePayment,
     EntitySpec,
     apply,
     envelope,
@@ -63,6 +64,10 @@ def _write(
             person_id=caller.person_id,
         )
         session.flush()
+    except DuplicatePayment as exc:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, {"message": str(exc), "operation_id": exc.existing.id}
+        ) from exc
     except DomainError as exc:
         raise _unprocessable(exc) from exc
     return envelope(spec, written)

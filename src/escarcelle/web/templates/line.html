@@ -19,7 +19,6 @@
         {{ bar(st.consumed / st.amount if st.amount else 1, st.state.value == "exceeded", c.marker, 8, st.planned / st.amount if st.amount else 0) }}
         <div class="small {{ 'hi' if st.state.value != 'ok' else 'muted' }}">
           {% if st.state.value == "exceeded" %}{{ t("web.pace_over", amount=money(-st.remaining, False), days=c.days_left) }}
-          {% elif st.projected is not none and st.projected > st.amount and st.consumed < st.amount and c.days_left > 0 %}{{ t("web.pace_trending", projected=money(st.projected, False), over=money(st.projected - st.amount, False)) }}
           {% elif c.days_left > 0 %}{{ t("web.pace_ok", amount=money(st.remaining // c.days_left, False)) }}
           {% else %}{{ t("web.left", amount=money(st.remaining, False)) }}{% endif %}
           {% if st.topup %} · {{ t("web.topup_included", amount=money(st.topup, False)) }}{% endif %}

@@ -46,10 +46,21 @@ from escarcelle.db.models import (
     Settlement,
 )
 from escarcelle.domain.budget import Kind
+from escarcelle.services.recurring import payment_in_window
 
 
 class DomainError(ValueError):
     """Donnée valide en soi mais incohérente avec la base (référence absente, mauvais type…)."""
+
+
+class DuplicatePayment(DomainError):
+    """Seconde opération liée à une facture dans une période déjà payée (ADR-050)."""
+
+    def __init__(self, existing: Operation) -> None:
+        super().__init__(
+            f"échéance « {existing.origin or ''} » déjà payée le {existing.day:%d/%m/%Y}"
+        )
+        self.existing = existing
 
 
 @dataclass(frozen=True)
@@ -171,9 +182,24 @@ def apply(
     updated_at: datetime | None = None,
     device_id: str | None = None,
     person_id: str | None = None,
+    allow_duplicate_payment: bool = False,
 ) -> Synced:
-    """Crée ou remplace l'objet `obj_id` avec `data` (champs absents = valeurs par défaut)."""
+    """Crée ou remplace l'objet `obj_id` avec `data` (champs absents = valeurs par défaut).
+
+    Lève DuplicatePayment si l'objet est une nouvelle opération liée à une facture déjà
+    payée sur la période (ADR-050), sauf `allow_duplicate_payment`.
+    """
     check_references(session, spec, obj_id, data)
+    creating = obj is None or obj.deleted_at is not None
+    if (
+        creating
+        and not allow_duplicate_payment
+        and isinstance(data, OperationData)
+        and data.recurring_id is not None
+    ):
+        existing = payment_in_window(session, data.recurring_id, data.day, exclude_id=obj_id)
+        if existing is not None:
+            raise DuplicatePayment(existing)
     if obj is None:
         obj = spec.model()
         obj.id = obj_id
