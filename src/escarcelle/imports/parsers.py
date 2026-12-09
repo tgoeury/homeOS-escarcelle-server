@@ -53,6 +53,32 @@ def _date(text: str) -> date | None:
         return None
 
 
+# « ACHAT CB BORNERY 07.12.26 », « CB PIZZERIA 22/11 » ; pas « 4974XXXX1234 » ni « 12/2026 ».
+_LABEL_DATE = re.compile(r"(?<![\d/.])(\d{1,2})[./](\d{1,2})(?:[./](\d{4}|\d{2}))?(?![\d/.])")
+CARD_DELAY_DAYS = 10
+
+
+def purchase_day(label: str, posted: date) -> date | None:
+    """Date d'achat d'un paiement par carte, lue dans le libellé de la ligne.
+
+    La banque date la ligne du jour du débit, un à cinq jours après l'achat (week-end,
+    jour férié) ; l'opération saisie à la main porte, elle, la date d'achat. La dernière date
+    du libellé qui précède le débit de 0 à `CARD_DELAY_DAYS` jours est retenue ; sans année,
+    c'est celle du débit (ou la précédente, en janvier).
+    """
+    for m in reversed(list(_LABEL_DATE.finditer(label))):
+        d, mo, y = m.groups()
+        year = (int(y) + (2000 if len(y) == 2 else 0)) if y else posted.year
+        for candidate_year in (year, year - 1) if not y else (year,):
+            try:
+                day = date(candidate_year, int(mo), int(d))
+            except ValueError:
+                continue
+            if 0 <= (posted - day).days <= CARD_DELAY_DAYS:
+                return day
+    return None
+
+
 def _amount(text: str) -> int:
     try:
         return parse_amount(text)

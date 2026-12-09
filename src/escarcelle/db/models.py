@@ -285,9 +285,9 @@ class StatementImport(Base):
 class StatementLine(Base):
     """Ligne d'un relevé et son état de rapprochement.
 
-    statut : matched (rapprochée d'une opération), to_confirm (candidate à valider),
-    new (à créer), created (opération créée depuis la ligne), personal (hors budget),
-    ignored.
+    statut : matched (fusionnée dans une opération saisie, après confirmation), to_confirm
+    (doublon probable : `candidates`, la plus probable en tête — ADR-052), new (à créer),
+    created (opération créée depuis la ligne), personal (hors budget), ignored.
     """
 
     __tablename__ = "statement_line"

@@ -37,12 +37,13 @@
         <form method="post" action="{{ act }}" class="inline"><input type="hidden" name="action" value="new"><button class="btn btn-ghost small">{{ t("web.undo") }}</button></form>
       {% else %}
         {% if line.status == "to_confirm" %}
-          {% for cid in line.candidates if cid in ops %}{% set c = ops[cid] %}
+          {% for cid in line.candidates if cid in ops and not ops[cid].deleted_at %}{% set c = ops[cid] %}
             <form method="post" action="{{ act }}" class="inline">
               <input type="hidden" name="action" value="confirm"><input type="hidden" name="operation_id" value="{{ c.id }}">
-              <button class="btn btn-secondary small">{{ icon('ph-check', 14) }} {{ c.origin or c.note or "?" }} · {{ day(c.day) }}</button>
+              <button class="btn {{ 'btn-primary' if loop.first else 'btn-secondary' }} small" title="{{ t('web.merge_help') }}">{{ icon('ph-git-merge', 14) }} {{ t("web.merge") }} « {{ c.origin or c.note or "?" }} » · {{ day(c.day) }}{% if c.amount != line.amount | abs %} · {{ money(c.amount) }} → {{ money(line.amount | abs) }}{% endif %}{% if c.allocations %} · {{ lookups.line_label(c.allocations[0].budget_line_id) }}{% endif %}</button>
             </form>
           {% endfor %}
+          <p class="small muted">{{ t("web.not_duplicate") }}</p>
         {% endif %}
         <form method="post" action="{{ act }}" class="field-row">
           <input type="hidden" name="action" value="create"><input type="hidden" name="shared_present" value="1">

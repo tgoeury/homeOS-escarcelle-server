@@ -96,7 +96,7 @@
   "web.count": "{n} opérations",
   "web.counterpart": "Compte d’en face",
   "web.create": "Créer",
-  "web.create_all": "Créer toutes les opérations suggérées",
+  "web.create_all": "Créer les nouvelles avec la ligne prédite",
   "web.currency": "Devise",
   "web.custom_from": "Du",
   "web.custom_split": "Répartition particulière pour cette opération",
@@ -285,10 +285,10 @@
   "web.status": "État du serveur",
   "web.status_created": "Créée",
   "web.status_ignored": "Ignorée",
-  "web.status_matched": "Rapprochée",
+  "web.status_matched": "Fusionnée",
   "web.status_new": "Nouvelle",
   "web.status_personal": "Personnelle",
-  "web.status_to_confirm": "À confirmer",
+  "web.status_to_confirm": "Doublon probable",
   "web.tagline": "Le budget partagé du foyer",
   "web.target": "Montant visé",
   "web.target_date": "échéance {date}",
@@ -328,5 +328,8 @@
   "web.app_version_unknown": "inconnue",
   "web.device_app_version": "Version de l'appli",
   "web.ok_apk_updated": "Nouvelle version copiée sur le serveur.",
-  "web.ok_apk_checked": "Le serveur a déjà la dernière version."
+  "web.ok_apk_checked": "Le serveur a déjà la dernière version.",
+  "web.merge": "Fusionner avec",
+  "web.merge_help": "L’opération saisie garde sa ligne de budget, son payeur et ses notes ; le montant et la date d’achat du relevé la remplacent.",
+  "web.not_duplicate": "Pas un doublon : créer l’opération"
 }

@@ -96,7 +96,7 @@
   "web.count": "{n} entries",
   "web.counterpart": "Other account",
   "web.create": "Create",
-  "web.create_all": "Create all suggested entries",
+  "web.create_all": "Create new entries with the predicted line",
   "web.currency": "Currency",
   "web.custom_from": "From",
   "web.custom_split": "Custom split for this entry",
@@ -285,10 +285,10 @@
   "web.status": "Server status",
   "web.status_created": "Created",
   "web.status_ignored": "Ignored",
-  "web.status_matched": "Matched",
+  "web.status_matched": "Merged",
   "web.status_new": "New",
   "web.status_personal": "Personal",
-  "web.status_to_confirm": "To confirm",
+  "web.status_to_confirm": "Likely duplicate",
   "web.tagline": "The household's shared budget",
   "web.target": "Target",
   "web.target_date": "target {date}",
@@ -328,5 +328,8 @@
   "web.app_version_unknown": "unknown",
   "web.device_app_version": "App version",
   "web.ok_apk_updated": "New version copied to the server.",
-  "web.ok_apk_checked": "The server already has the latest version."
+  "web.ok_apk_checked": "The server already has the latest version.",
+  "web.merge": "Merge with",
+  "web.merge_help": "The entered operation keeps its budget line, payer and notes; the statement's amount and purchase date replace its own.",
+  "web.not_duplicate": "Not a duplicate: create the operation"
 }

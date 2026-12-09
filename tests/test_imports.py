@@ -70,13 +70,16 @@ def by_label(imp: dict[str, Any], text: str) -> dict[str, Any]:
 def test_csv_reconciliation(client: TestClient, household: dict[str, Any]) -> None:
     imp = upload(client, household["auth"], "releve_joint.csv", household["joint"])
     assert imp["format"] == "csv" and imp["line_count"] == 6 and imp["period_start"] == "2026-11-18"
+    # Doublons proposés, jamais rapprochés d'office (ADR-052).
     carrefour = by_label(imp, "CARREFOUR")
-    assert (
-        carrefour["status"] == "matched"
-        and carrefour["operation_id"] == household["ops"]["Carrefour"]
-    )
-    pizza = by_label(imp, "PIZZERIA")  # saisie la veille du débit : rapprochée quand même
-    assert pizza["status"] == "matched" and pizza["operation_id"] == household["ops"]["Pizzeria"]
+    assert carrefour["status"] == "to_confirm" and carrefour["operation_id"] is None
+    assert carrefour["candidates"][0] == household["ops"]["Carrefour"]
+    details = carrefour["candidate_details"][0]
+    assert details["origin"] == "Carrefour" and details["amount"] == 8412
+    assert details["budget_line_id"] == household["lines"]["groceries"]
+    pizza = by_label(imp, "PIZZERIA")  # saisie la veille du débit : proposée quand même
+    assert pizza["status"] == "to_confirm"
+    assert pizza["candidates"][0] == household["ops"]["Pizzeria"]
     edf = by_label(imp, "EDF")
     assert edf["status"] == "new" and edf["suggested_line_id"] == household["lines"]["energy"]
     salary = by_label(imp, "SALAIRE")
@@ -107,7 +110,7 @@ def test_personal_account_defaults_to_personal(
 
 def test_ofx_and_pdf(client: TestClient, household: dict[str, Any]) -> None:
     ofx = upload(client, household["auth"], "releve.ofx", household["joint"])
-    assert by_label(ofx, "CARREFOUR")["status"] == "matched"
+    assert by_label(ofx, "CARREFOUR")["candidates"][0] == household["ops"]["Carrefour"]
     assert by_label(ofx, "MUTUELLE")["amount"] == 1300
     pdf = upload(client, household["auth"], "releve_generique.pdf", household["joint"])
     assert pdf["format"] == "pdf" and pdf["line_count"] == 4
@@ -153,6 +156,14 @@ def test_review_actions_and_learning(client: TestClient, household: dict[str, An
     )
 
     client.post(f"{url}/{boulangerie[1]['id']}/resolve", json={"action": "ignored"}, headers=auth)
+    for text in ("CARREFOUR", "PIZZERIA"):
+        line = by_label(imp, text)
+        r = client.post(
+            f"{url}/{line['id']}/resolve",
+            json={"action": "confirm", "operation_id": line["candidates"][0]},
+            headers=auth,
+        )
+        assert r.json()["status"] == "matched"
     bad = client.post(
         f"{url}/{by_label(imp, 'EDF')['id']}/resolve",
         json={"action": "confirm", "operation_id": household["ops"]["Carrefour"]},
@@ -185,7 +196,8 @@ def test_dashboard_review(client: TestClient, household: dict[str, Any]) -> None
     )
     assert r.status_code == 303 and "ok=imported" in r.headers["location"]
     page = client.get(r.headers["location"])
-    assert page.status_code == 200 and "Rapprochée" in page.text and "PRLV SEPA EDF" in page.text
+    assert page.status_code == 200 and "PRLV SEPA EDF" in page.text
+    assert "Doublon probable" in page.text and "Fusionner avec « Carrefour »" in page.text
     assert "Relevés" in client.get("/").text  # l'entrée apparaît dans le menu
     import_id = r.headers["location"].split("/releves/")[1].split("?")[0]
     imp = client.get(f"{API}/imports/{import_id}", headers=household["auth"]).json()
@@ -259,3 +271,152 @@ def test_statement_replaces_auto_recorded_due(
         # Le paiement retenu n'est plus celui du serveur : une seconde ligne est refusée.
         with pytest.raises(DuplicatePayment):
             create_operation(session, statement_line(session, -8734), energy, None, "dash", None)
+
+
+def test_purchase_day_in_card_labels() -> None:
+    from datetime import date
+
+    from escarcelle.imports.parsers import purchase_day
+
+    debit = date(2026, 12, 8)
+    assert purchase_day("ACHAT CB BORNERY        07.12.26", debit) == date(2026, 12, 7)
+    assert purchase_day("CB PIZZERIA 04/12 4974XXXXXXXX1234", debit) == date(2026, 12, 4)
+    assert purchase_day("CB LIBRAIRIE 30/12", date(2027, 1, 2)) == date(2026, 12, 30)
+    # Pas une date d'achat : après le débit, trop ancienne, impossible, ou sans jour.
+    for label in ("CB X 09.12.26", "CB X 18/11", "CB X 31.11.26", "ECHEANCE 12/2026", "PRLV EDF"):
+        assert purchase_day(label, debit) is None, label
+
+
+def test_bank_ofx_weekend_purchases(client: TestClient, household: dict[str, Any]) -> None:
+    """Export OFX de la banque (une seule ligne, date d'achat dans le libellé) : un achat du
+    vendredi saisi le jour même et débité le mardi est proposé comme doublon ; le confirmer
+    fusionne, au montant du relevé (ADR-052)."""
+    auth, lines, joint = household["auth"], household["lines"], household["joint"]
+
+    def manual(origin: str, day: str, amount: int, line: str = "groceries") -> str:
+        r = client.post(
+            f"{API}/operations",
+            json={
+                "date": day,
+                "direction": "out",
+                "kind": "expense",
+                "amount": amount,
+                "origin": origin,
+                "note": "saisie à la caisse",
+                "account_id": None,
+                "allocations": [{"budget_line_id": lines[line], "amount": amount}],
+            },
+            headers=auth,
+        )
+        assert r.status_code == 201, r.text
+        return str(r.json()["id"])
+
+    livre = manual("Livre", "2026-11-20", 2999, "leisure")  # vendredi, débité mardi : 4 jours
+    pain = manual("Pain", "2026-11-22", 1240)
+    peage = manual("Autoroute", "2026-11-27", 310, "transport")  # deux lignes à 3,10 €
+    courses = manual("Supermarché", "2026-11-21", 5700)  # faute de frappe : 57,16 € débités
+
+    imp = upload(client, auth, "releve_banque.ofx", joint)
+    assert imp["format"] == "ofx" and imp["line_count"] == 10
+    assert by_label(imp, "EMPLOYEUR")["amount"] == 150000
+    assert by_label(imp, "LIBRAIRIE")["date"] == "2026-11-24"  # la ligne garde la date de débit
+    assert by_label(imp, "LIBRAIRIE")["candidates"] == [livre]
+    assert by_label(imp, "BOULANGERIE")["candidates"] == [pain]
+    assert by_label(imp, "SUPERMARCHE")["candidates"] == [courses]  # montant proche
+    # « Autoroute » va au péage (libellé proche), pas à l'aire listée avant lui.
+    toll = next(x for x in imp["lines"] if "PEAGE AUTOROUT 27" in x["label"])
+    assert toll["status"] == "to_confirm" and toll["candidates"] == [peage]
+    assert by_label(imp, "AIRE DU LAC")["status"] == "new"
+    assert all(x["status"] != "matched" for x in imp["lines"])  # rien d'office
+    # Le péage du 28 n'a pas de saisie : ligne prédite d'après l'opération « Autoroute ».
+    other = next(x for x in imp["lines"] if "PEAGE AUTOROUT 28" in x["label"])
+    assert other["status"] == "new" and other["suggested_line_id"] == lines["transport"]
+
+    # Fusion : le relevé donne montant et date d'achat, la saisie garde le reste.
+    sup = by_label(imp, "SUPERMARCHE")
+    r = client.post(
+        f"{API}/imports/{imp['id']}/lines/{sup['id']}/resolve",
+        json={"action": "confirm", "operation_id": courses},
+        headers=auth,
+    )
+    assert r.json()["status"] == "matched" and r.json()["operation_id"] == courses
+    env = client.get(f"{API}/operations/{courses}", headers=auth).json()
+    op = env["data"]
+    assert op["amount"] == 5716 and op["allocations"][0]["amount"] == 5716
+    assert op["allocations"][0]["budget_line_id"] == lines["groceries"]
+    assert op["origin"] == "Supermarché" and op["note"] == "saisie à la caisse"
+    assert op["date"] == "2026-11-21" and op["account_id"] == joint and op["source"] == "manual"
+    rules = {x["data"]["pattern"] for x in client.get(f"{API}/merchant-rules", headers=auth).json()}
+    assert "supermarche" in rules
+
+    # « Créer » en lot : seulement les nouvelles avec une ligne prédite, jamais un doublon.
+    result = client.post(f"{API}/imports/{imp['id']}/create-all", headers=auth).json()
+    assert result["created"] == 1
+    created = next(x for x in result["lines"] if "PEAGE AUTOROUT 28" in x["label"])
+    op = client.get(f"{API}/operations/{created['operation_id']}", headers=auth).json()["data"]
+    assert op["date"] == "2026-11-28" and op["amount"] == 310  # date d'achat, pas de débit
+    assert by_label(result, "LIBRAIRIE")["status"] == "to_confirm"
+
+
+def test_merge_rescales_split(client: TestClient, household: dict[str, Any]) -> None:
+    """Une opération ventilée sur deux lignes garde ses proportions à la fusion."""
+    auth, lines, joint = household["auth"], household["lines"], household["joint"]
+    op_id = client.post(
+        f"{API}/operations",
+        json={
+            "date": "2026-11-21",
+            "direction": "out",
+            "kind": "expense",
+            "amount": 5700,
+            "origin": "Supermarché",
+            "allocations": [
+                {"budget_line_id": lines["groceries"], "amount": 3800},
+                {"budget_line_id": lines["home_care"], "amount": 1900},
+            ],
+        },
+        headers=auth,
+    ).json()["id"]
+    imp = upload(client, auth, "releve_banque.ofx", joint)
+    sup = by_label(imp, "SUPERMARCHE")
+    client.post(
+        f"{API}/imports/{imp['id']}/lines/{sup['id']}/resolve",
+        json={"action": "confirm", "operation_id": op_id},
+        headers=auth,
+    )
+    op = client.get(f"{API}/operations/{op_id}", headers=auth).json()["data"]
+    assert [a["amount"] for a in op["allocations"]] == [3811, 1905]  # 5716 au total
+
+
+def test_budget_line_prediction(client: TestClient, household: dict[str, Any]) -> None:
+    """Prédiction d'après les opérations classées : libellé proche, et montant proche pour
+    départager un même commerçant classé sur deux lignes."""
+    from escarcelle.imports.service import Predictor
+    from tests.conftest import database
+
+    auth, lines = household["auth"], household["lines"]
+    for origin, amount, line in (
+        ("Pharmacie du Gué", 2088, "health"),
+        ("Intermarché", 8820, "groceries"),
+        ("Intermarché", 7001, "groceries"),
+        ("Intermarché", 1200, "pet_food"),
+        ("Intermarché", 1150, "pet_food"),
+    ):
+        client.post(
+            f"{API}/operations",
+            json={
+                "date": "2026-11-01",
+                "direction": "out",
+                "kind": "expense",
+                "amount": amount,
+                "origin": origin,
+                "allocations": [{"budget_line_id": lines[line], "amount": amount}],
+            },
+            headers=auth,
+        )
+    with database(client).session() as session:
+        predictor = Predictor(session)
+        assert predictor.predict("pharmacie du g", -1500)[0] == lines["health"]
+        assert predictor.predict("intermarche", -7500)[0] == lines["groceries"]
+        assert predictor.predict("intermarche", -1180)[0] == lines["pet_food"]
+        assert predictor.predict("cinema pathe", -1200) == (None, 0)
+        assert predictor.predict("intermarche", 1200) == (None, 0)  # pas de rentrée connue

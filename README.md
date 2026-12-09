@@ -17,8 +17,8 @@ docker run -d --name homeos-escarcelle --restart unless-stopped \
   ghcr.io/tgoeury/homeos-escarcelle-server:latest
 ```
 
-ou [docker-compose.example.yml](docker-compose.example.yml). Images `linux/amd64` (NAS
-Synology x86-64) et `linux/arm64` (Raspberry Pi 3 sous OS **64 bits**). Le conteneur tourne
+ou [docker-compose.example.yml](docker-compose.example.yml). Images `linux/arm64` (Raspberry Pi 3 sous OS **64 bits**, la cible de déploiement) et
+`linux/amd64` (CI et poste de développement). Le conteneur tourne
 avec l'utilisateur `1000` : le dossier monté doit lui être accessible en écriture.
 
 Puis ouvrir `http://192.168.1.19:8100`, **Appairer un téléphone**, et scanner le QR code
