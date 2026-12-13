@@ -102,10 +102,8 @@ def budgets(
             }
         )
         for child in lookups.children(line.id):
-            st = status(child.id)
             c = consumption(snap.operations, snap.lines, window, child.id, who)
-            if st is not None or c:
-                rows.append({"line": child, "child": True, "status": st, "consumed": c})
+            rows.append({"line": child, "child": True, "status": status(child.id), "consumed": c})
     glob = status(None)
     consumed = consumption(snap.operations, snap.lines, window, None, who)
     planned_total = planned(upcoming, snap.lines, window, None, who)

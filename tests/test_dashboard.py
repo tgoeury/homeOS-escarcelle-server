@@ -311,3 +311,10 @@ def test_pairing_qr_scales_with_css(client: TestClient) -> None:
     svg = page[start : page.index(">", start)]
     assert "viewBox=" in svg
     assert "width=" not in svg and "height=" not in svg
+
+
+def test_budgets_lists_every_sub_line(client: TestClient, seeded: dict[str, Any]) -> None:
+    """Une sous-ligne sans limite ni dépense restait invisible : impossible d'y poser une limite."""
+    page = client.get("/budgets").text
+    for key in ("vet", "pet_food"):
+        assert f"/budgets/ligne/{seeded['lines'][key]}" in page, key
