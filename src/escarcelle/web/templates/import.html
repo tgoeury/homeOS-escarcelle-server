@@ -2,7 +2,10 @@
 {% block content %}
 <header class="page-head">
   <h1>{{ imp.filename }}</h1>
-  <a class="btn btn-ghost" href="{{ url_for('imports') }}">{{ icon('ph-arrow-left') }} {{ t("web.nav_imports") }}</a>
+  <div class="field-row">
+    <form method="post" action="{{ url_for('import_rescan', import_id=imp.id) }}"><button class="btn btn-secondary" title="{{ t('web.rescan_help') }}">{{ icon('ph-arrow-clockwise') }} {{ t("web.rescan") }}</button></form>
+    <a class="btn btn-ghost" href="{{ url_for('imports') }}">{{ icon('ph-arrow-left') }} {{ t("web.nav_imports") }}</a>
+  </div>
 </header>
 <p class="muted">
   {{ lookups.account[imp.account_id].name if imp.account_id in lookups.account else t("web.no_account") }} ·
@@ -43,15 +46,19 @@
         <span class="muted">{{ t("web.status_" ~ line.status) }}</span>
         <form method="post" action="{{ act }}" class="inline"><input type="hidden" name="action" value="new"><button class="btn btn-ghost small">{{ t("web.undo") }}</button></form>
       {% else %}
-        {% set ns = namespace(cands=[]) %}
+        {% set ns = namespace(cands=[], bills=[]) %}
         {% for cid in line.candidates if cid in ops and not ops[cid].deleted_at %}{% set ns.cands = ns.cands + [ops[cid]] %}{% endfor %}
+        {% set ns.bills = [] %}{% for bid in line.bill_candidates if bid in bills %}{% set ns.bills = ns.bills + [bills[bid]] %}{% endfor %}
         <div class="field-row">
           {% if line.status == "to_confirm" %}<span class="tag">{{ t("web.status_to_confirm") }}</span>{% endif %}
-          <select class="input act" name="act_{{ line.id }}" form="batch" aria-label="{{ t('web.reconcile') }}" {% if ns.cands %}title="{{ t('web.merge_help') }}"{% endif %}>
+          <select class="input act" name="act_{{ line.id }}" form="batch" aria-label="{{ t('web.reconcile') }}" {% if ns.cands or ns.bills %}title="{{ t('web.merge_help') }}{% if ns.bills %} {{ t('web.merge_bill_help') }}{% endif %}"{% endif %}>
             {% for c in ns.cands %}
             <option value="confirm:{{ c.id }}" {{ 'selected' if loop.first }}>{{ t("web.merge") }} « {{ c.origin or c.note or "?" }} » · {{ day(c.day) }}{% if c.amount != line.amount | abs %} · {{ money(c.amount) }} → {{ money(line.amount | abs) }}{% endif %}{% if c.allocations %} · {{ lookups.line_label(c.allocations[0].budget_line_id) }}{% endif %}</option>
             {% endfor %}
-            <option value="create" {{ 'selected' if not ns.cands }}>{{ t("web.action_create") }}</option>
+            {% for b in ns.bills %}{% set due = bill_due(b, operation_day(line.label, line.day)) %}
+            <option value="bill:{{ b.id }}" {{ 'selected' if loop.first and not ns.cands }}{% if not b.budget_line_id %} data-pick-line{% endif %}>{{ t("web.merge_bill") }} « {{ b.name }} » · {{ money(b.amount) }}{% if b.estimated %} ({{ t("web.estimated") }}){% endif %}{% if due %} · {{ t("web.due_on", date=day(due)) }}{% endif %}{% if b.budget_line_id %} · {{ lookups.line_label(b.budget_line_id) }}{% endif %}</option>
+            {% endfor %}
+            <option value="create" {{ 'selected' if not ns.cands and not ns.bills }}>{{ t("web.action_create") }}</option>
             <option value="personal">{{ t("web.status_personal") }}</option>
             <option value="ignored">{{ t("web.ignore") }}</option>
           </select>
@@ -89,7 +96,8 @@
     };
     rows.forEach(r => {
       const box = r.querySelector(".sel"), act = r.querySelector(".act"), opts = r.querySelector(".create-opts");
-      const showOpts = () => { opts.hidden = act.value !== "create"; };
+      // Ligne de budget et partage : pour créer, ou pour une facture hors budget (sa ligne à choisir).
+      const showOpts = () => { opts.hidden = !(act.value === "create" || act.selectedOptions[0]?.hasAttribute("data-pick-line")); };
       act.addEventListener("change", showOpts);
       showOpts();
       r.querySelectorAll("select, input:not(.sel)").forEach(el =>

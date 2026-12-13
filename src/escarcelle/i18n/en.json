@@ -337,5 +337,10 @@
   "web.select_all": "Select all",
   "web.select_line": "Save this line",
   "web.review_help": "Choose the action for each line, tick the ones to validate, then “Save selection”. Changing a line ticks it.",
-  "web.action_create": "Create the operation"
+  "web.action_create": "Create the operation",
+  "web.rescan": "Analyse again",
+  "web.rescan_help": "Looks again for duplicates, bills to settle and budget lines for the lines still to review, using entries, bills and rules added since the import.",
+  "web.ok_rescanned": "Lines to review analysed again.",
+  "web.merge_bill": "Merge with the bill",
+  "web.merge_bill_help": "Merging with a bill records its payment for the period, on its budget line; it replaces the automatically recorded expense."
 }

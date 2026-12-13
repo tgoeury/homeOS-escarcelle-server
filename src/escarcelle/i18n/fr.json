@@ -337,5 +337,10 @@
   "web.select_all": "Tout cocher",
   "web.select_line": "Enregistrer cette ligne",
   "web.review_help": "Choisissez l’action de chaque ligne, cochez celles à valider puis « Enregistrer la sélection ». Modifier une ligne la coche.",
-  "web.action_create": "Créer l’opération"
+  "web.action_create": "Créer l’opération",
+  "web.rescan": "Analyser à nouveau",
+  "web.rescan_help": "Recherche à nouveau les doublons, les factures à régler et les lignes de budget des lignes encore à revoir, avec les saisies, factures et règles ajoutées depuis l’import.",
+  "web.ok_rescanned": "Lignes à revoir analysées à nouveau.",
+  "web.merge_bill": "Fusionner avec la facture",
+  "web.merge_bill_help": "Fusionner avec une facture crée son paiement pour la période, avec sa ligne de budget ; il remplace la dépense enregistrée d’office."
 }

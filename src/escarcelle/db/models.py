@@ -288,6 +288,7 @@ class StatementLine(Base):
     statut : matched (fusionnée dans une opération saisie, après confirmation), to_confirm
     (doublon probable : `candidates`, la plus probable en tête — ADR-052), new (à créer),
     created (opération créée depuis la ligne), personal (hors budget), ignored.
+    `bill_candidates` : factures et abonnements non payés que la ligne pourrait régler.
     """
 
     __tablename__ = "statement_line"
@@ -305,6 +306,7 @@ class StatementLine(Base):
     status: Mapped[str] = mapped_column(String(16))
     operation_id: Mapped[str | None] = mapped_column(String(36), index=True)
     candidates: Mapped[list[str]] = mapped_column(JSON, default=list)
+    bill_candidates: Mapped[list[str]] = mapped_column(JSON, default=list)
     suggested_line_id: Mapped[str | None] = mapped_column(String(36))
     recurring_id: Mapped[str | None] = mapped_column(String(36))
     score: Mapped[int] = mapped_column(Integer, default=0)

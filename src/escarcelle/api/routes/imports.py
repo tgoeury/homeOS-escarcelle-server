@@ -71,10 +71,11 @@ def get_import(
 
 
 class Resolution(BaseModel):
-    action: Literal["confirm", "create", "personal", "ignored", "new"]
+    action: Literal["confirm", "bill", "create", "personal", "ignored", "new"]
     operation_id: Id | None = None
     budget_line_id: Id | None = None
     shared: bool | None = None
+    recurring_id: Id | None = None  # action « bill » : la facture ou l'abonnement réglé
 
 
 @router.post("/{import_id}/lines/{line_id}/resolve")
@@ -96,6 +97,7 @@ def resolve_line(
             operation_id=body.operation_id,
             budget_line_id=body.budget_line_id,
             shared=body.shared,
+            recurring_id=body.recurring_id,
             device_id=caller.device_id,
             person_id=caller.person_id,
         )
@@ -137,6 +139,18 @@ def resolve_lines(
         ],
         **service.import_json(imp),
     }
+
+
+@router.post("/{import_id}/rescan")
+def rescan(
+    import_id: Id, session: Session = Depends(get_session), _caller: Caller = Depends(get_caller)
+) -> dict[str, Any]:
+    """Analyse à nouveau les lignes encore à revoir (doublons, factures, ligne de budget) ;
+    renvoie l'import à jour et `rescanned`, le nombre de lignes analysées."""
+    imp = _import(session, import_id)
+    count = service.rescan(session, imp)
+    session.refresh(imp)
+    return {"rescanned": count, **service.import_json(imp)}
 
 
 @router.post("/{import_id}/create-all")

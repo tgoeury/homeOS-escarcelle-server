@@ -9,12 +9,18 @@ Pour chaque ligne du relevé :
    (ADR-052) : la ligne passe « à confirmer », la candidate la plus probable en tête. La
    confirmer **fusionne** : l'opération saisie garde sa ligne de budget, son payeur, ses
    notes et pièces jointes, et prend le montant du relevé et la date d'achat ;
-3. sinon, ligne de budget prédite (factures récurrentes, opérations déjà classées de libellé
+3. factures et abonnements : une ligne de débit peut aussi régler une facture due et non
+   payée sur sa période (montant proche, libellé proche ou échéance à quelques jours) ; la
+   fusionner crée le paiement lié à la facture, qui remplace celui enregistré d'office ;
+4. ligne de budget prédite (factures récurrentes, opérations déjà classées de libellé
    et de montant proches, règles apprises), pré-remplie à la revue ; statut « new » pour un
    compte joint, « personal » pour un compte personnel.
+
+« Analyser à nouveau » (`rescan`) refait 2 à 4 pour les lignes encore à revoir.
 """
 
 import hashlib
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -235,7 +241,6 @@ def import_statement(
     if account_id and (account is None or account.deleted_at is not None):
         raise DomainError("compte inconnu")
     fmt, raw = parse(filename, content)
-    tolerance = calc.household(session).match_tolerance_days
 
     seen = set(
         session.scalars(
@@ -251,34 +256,11 @@ def import_statement(
         format=fmt,
         sha256=sha,
         created_by=created_by,
+        duplicate_count=0,
     )
     session.add(imp)
     if raw:
         imp.period_start, imp.period_end = min(x.day for x in raw), max(x.day for x in raw)
-        earliest = min(operation_day(x.label, x.day) for x in raw)
-        start = earliest - timedelta(days=tolerance)
-        end = imp.period_end + timedelta(days=tolerance)
-        linked = set(
-            session.scalars(
-                select(StatementLine.operation_id).where(StatementLine.status.in_(LINKED))
-            )
-        )
-        pool = [
-            op
-            for op in session.scalars(
-                select(Operation).where(
-                    Operation.deleted_at.is_(None), Operation.day >= start, Operation.day <= end
-                )
-            )
-            if op.id not in linked and op.account_id in (account_id, None)
-        ]
-    else:
-        pool = []
-    rules = list(session.scalars(select(MerchantRule).where(MerchantRule.deleted_at.is_(None))))
-    recurring = list(
-        session.scalars(select(Recurring).where(Recurring.deleted_at.is_(None), Recurring.active))
-    )
-    predictor = Predictor(session)
     ranks: Counter[tuple[date, int, str]] = Counter()
     fresh: list[tuple[RawLine, str, str]] = []
     for line in raw:
@@ -292,29 +274,14 @@ def import_statement(
         seen.add(fp)
         fresh.append((line, normalized, fp))
 
-    # Une opération ne se rapproche que d'une ligne : la ligne la plus sûre d'elle se sert
-    # d'abord (« PEAGE » avant « AREA » pour une saisie « Autoroute » à 3,10 €), pas la première
-    # du fichier.
-    def certainty(item: tuple[RawLine, str, str]) -> tuple[float, int]:
-        scored = candidates(item[0], item[1], pool, tolerance)
-        return (scored[0][0], scored[0][1]) if scored else (-1.0, 0)
-
-    matches: dict[int, Match] = {}
-    for i in sorted(range(len(fresh)), key=lambda i: certainty(fresh[i]), reverse=True):
-        m = matches[i] = match(fresh[i][0], fresh[i][1], pool, tolerance)
-        if m.operation_id is not None:  # candidate sûre : réservée à cette ligne
-            pool = [op for op in pool if op.id != m.operation_id]
-
-    position = 0
-    for i, (line, normalized, fp) in enumerate(fresh):
-        m = matches[i]
-        line_id, recurring_id = suggest(normalized, line.amount, rules, recurring, predictor)
-        status = m.status
+    found = analyze(session, account_id, [(line, normalized) for line, normalized, _ in fresh])
+    for position, ((line, normalized, fp), a) in enumerate(zip(fresh, found, strict=True)):
+        status = a.status
         if (
             status == "new"
             and account is not None
             and account.owner_id is not None
-            and recurring_id is None
+            and a.recurring_id is None
         ):
             status = "personal"  # compte personnel : hors budget par défaut (spécifications § 5)
         session.add(
@@ -330,17 +297,170 @@ def import_statement(
                 fingerprint=fp,
                 status=status,
                 operation_id=None,  # posée à la confirmation : candidates[0] est proposée
-                candidates=m.candidates or [],
-                suggested_line_id=line_id,
-                recurring_id=recurring_id,
-                score=m.score,
+                candidates=a.match.candidates or [],
+                bill_candidates=a.bills,
+                suggested_line_id=a.suggested_line_id,
+                recurring_id=a.recurring_id,
+                score=a.match.score,
             )
         )
-        position += 1
-    imp.line_count = position
+    imp.line_count = len(fresh)
     session.flush()
     session.refresh(imp)
     return imp
+
+
+# ── Analyse : doublons, factures, ligne de budget ────────────────────────────────────────
+BILL_ESTIMATE_PCT = 20  # facture estimée : montant du relevé à ± 20 %
+BILL_DUE_DAYS = 5  # montant exact, libellé différent : échéance à 5 jours au plus
+MAX_BILLS = 3
+CARD = re.compile(r"\s*(ACHAT\s+)?(CB|CARTE)\b", re.IGNORECASE)
+
+
+@dataclass
+class Analysis:
+    match: Match
+    bills: list[str]
+    suggested_line_id: str | None
+    recurring_id: str | None
+
+    @property
+    def status(self) -> str:
+        """À confirmer s'il y a une saisie ou une facture à fusionner, sinon nouvelle."""
+        return "to_confirm" if self.match.status == "to_confirm" or self.bills else "new"
+
+
+def _pool(
+    session: Session, account_id: str | None, raw: list[RawLine], tolerance: int
+) -> list[Operation]:
+    """Opérations qui peuvent encore être le doublon d'une ligne du relevé."""
+    if not raw:
+        return []
+    start = min(operation_day(x.label, x.day) for x in raw) - timedelta(days=tolerance)
+    end = max(x.day for x in raw) + timedelta(days=tolerance)
+    linked = set(
+        session.scalars(select(StatementLine.operation_id).where(StatementLine.status.in_(LINKED)))
+    )
+    return [
+        op
+        for op in session.scalars(
+            select(Operation).where(
+                Operation.deleted_at.is_(None), Operation.day >= start, Operation.day <= end
+            )
+        )
+        if op.id not in linked and op.account_id in (account_id, None)
+    ]
+
+
+def bill_amount_ok(bill: Recurring, amount: int) -> bool:
+    if bill.amount == amount or near_amount(bill.amount, amount):
+        return True
+    return bill.estimated and abs(bill.amount - amount) * 100 <= BILL_ESTIMATE_PCT * bill.amount
+
+
+def bill_due(bill: Recurring, day: date) -> date | None:
+    """Échéance de la facture dans la période de facturation de `day`, la plus proche."""
+    window = rec.billing_window(bill.frequency, day)
+    dues = rec.occurrences(bill.anchor_date, bill.frequency, bill.end_date, window)
+    return min(dues, key=lambda d: abs((d - day).days)) if dues else None
+
+
+def bill_candidates(
+    line: RawLine,
+    normalized: str,
+    bills: list[Recurring],
+    payments: dict[str, list[Operation]],
+    op_candidates: list[str],
+) -> list[str]:
+    """Factures et abonnements que cette ligne pourrait régler, la plus probable d'abord.
+
+    La facture est due dans la période de facturation de la ligne et n'y est pas encore payée
+    (seul compte le paiement enregistré d'office par le serveur, que la ligne remplacera, s'il
+    n'est pas déjà proposé comme doublon). Montant égal ou proche (± 20 % pour une facture
+    estimée) et libellé proche ; ou, pour un prélèvement ou un virement, montant exact et
+    échéance à quelques jours (un achat par carte au même montant qu'un abonnement n'en est
+    pas le paiement, sauf libellé proche : « CB NETFLIX » pour « Netflix »).
+    """
+    if line.amount >= 0:  # factures et abonnements : des dépenses
+        return []
+    amount = abs(line.amount)
+    bought = purchase_day(line.label, line.day)
+    card = bought is not None or CARD.match(line.label) is not None
+    day = bought or line.day
+    scored = []
+    for bill in bills:
+        if not bill_amount_ok(bill, amount) or (due := bill_due(bill, day)) is None:
+            continue
+        window = rec.billing_window(bill.frequency, day)
+        paid = [op for op in payments.get(bill.id, ()) if window.contains(op.day)]
+        if any(op.device_id != rec.SERVER_DEVICE or op.id in op_candidates for op in paid):
+            continue
+        sim = similarity(normalized, normalize_label(bill.name))
+        gap = abs((due - day).days)
+        if sim >= NEAR_SIMILARITY or (not card and bill.amount == amount and gap <= BILL_DUE_DAYS):
+            scored.append(((sim, bill.amount == amount, -gap), bill.id))
+    return [bill_id for _, bill_id in sorted(scored, reverse=True)[:MAX_BILLS]]
+
+
+def analyze(
+    session: Session, account_id: str | None, items: list[tuple[RawLine, str]]
+) -> list[Analysis]:
+    """Doublons, factures à régler et ligne de budget de chaque ligne, dans l'ordre reçu."""
+    tolerance = calc.household(session).match_tolerance_days
+    pool = _pool(session, account_id, [line for line, _ in items], tolerance)
+    rules = list(session.scalars(select(MerchantRule).where(MerchantRule.deleted_at.is_(None))))
+    recurring = list(
+        session.scalars(select(Recurring).where(Recurring.deleted_at.is_(None), Recurring.active))
+    )
+    bills = [r for r in recurring if r.account_id in (account_id, None)]
+    payments: dict[str, list[Operation]] = defaultdict(list)
+    for op in session.scalars(
+        select(Operation).where(Operation.deleted_at.is_(None), Operation.recurring_id.is_not(None))
+    ):
+        assert op.recurring_id is not None
+        payments[op.recurring_id].append(op)
+    predictor = Predictor(session)
+
+    # Une opération ne se rapproche que d'une ligne : la ligne la plus sûre d'elle se sert
+    # d'abord (« PEAGE » avant « AREA » pour une saisie « Autoroute » à 3,10 €), pas la première
+    # du fichier.
+    def certainty(i: int) -> tuple[float, int]:
+        scored = candidates(items[i][0], items[i][1], pool, tolerance)
+        return (scored[0][0], scored[0][1]) if scored else (-1.0, 0)
+
+    matches: dict[int, Match] = {}
+    for i in sorted(range(len(items)), key=certainty, reverse=True):
+        m = matches[i] = match(items[i][0], items[i][1], pool, tolerance)
+        if m.operation_id is not None:  # candidate sûre : réservée à cette ligne
+            pool = [op for op in pool if op.id != m.operation_id]
+
+    out = []
+    for i, (line, normalized) in enumerate(items):
+        m = matches[i]
+        line_id, recurring_id = suggest(normalized, line.amount, rules, recurring, predictor)
+        found = bill_candidates(line, normalized, bills, payments, m.candidates or [])
+        out.append(Analysis(m, found, line_id, recurring_id))
+    return out
+
+
+def rescan(session: Session, imp: StatementImport) -> int:
+    """« Analyser à nouveau » : refait l'analyse des lignes encore à revoir.
+
+    Les saisies, factures et règles ajoutées depuis l'import sont prises en compte ; les lignes
+    déjà traitées (fusionnées, créées, personnelles, ignorées) ne changent pas.
+    """
+    open_lines = [line for line in imp.lines if line.status in ("new", "to_confirm")]
+    items = [(RawLine(line.day, line.label, line.amount), line.normalized) for line in open_lines]
+    for line, a in zip(open_lines, analyze(session, imp.account_id, items), strict=True):
+        line.status = a.status
+        line.operation_id = None
+        line.candidates = a.match.candidates or []
+        line.bill_candidates = a.bills
+        line.suggested_line_id = a.suggested_line_id
+        line.recurring_id = a.recurring_id
+        line.score = a.match.score
+    session.flush()
+    return len(open_lines)
 
 
 # ── Revue ────────────────────────────────────────────────────────────────────────────────
@@ -471,6 +591,35 @@ def merge_operation(
     return op
 
 
+def pay_bill(
+    session: Session,
+    line: StatementLine,
+    recurring_id: str | None,
+    budget_line_id: str | None,
+    device_id: str,
+    person_id: str | None,
+) -> Operation:
+    """Fusionne la ligne avec une facture ou un abonnement : la ligne en est le paiement.
+
+    L'opération créée est liée à la facture et prend sa ligne de budget (celle choisie à la
+    revue pour une facture hors budget) et son partage ; elle remplace la dépense enregistrée
+    d'office par le serveur pour cette période (ADR-048). Une facture déjà payée par une saisie
+    sur la période est refusée comme doublon (ADR-050).
+    """
+    bill = session.get(Recurring, recurring_id or "")
+    if bill is None or bill.deleted_at is not None:
+        raise DomainError("facture ou abonnement introuvable")
+    line.recurring_id = bill.id
+    return create_operation(
+        session,
+        line,
+        bill.budget_line_id or budget_line_id or line.suggested_line_id,
+        bill.shared,
+        device_id,
+        person_id,
+    )
+
+
 def resolve(
     session: Session,
     line: StatementLine,
@@ -479,10 +628,13 @@ def resolve(
     operation_id: str | None = None,
     budget_line_id: str | None = None,
     shared: bool | None = None,
+    recurring_id: str | None = None,
     device_id: str,
     person_id: str | None = None,
 ) -> StatementLine:
-    if action == "confirm":
+    if action == "bill":
+        pay_bill(session, line, recurring_id, budget_line_id, device_id, person_id)
+    elif action == "confirm":
         op = session.get(Operation, operation_id or "")
         if op is None or op.deleted_at is not None:
             raise DomainError("opération à rapprocher introuvable")
@@ -518,6 +670,7 @@ class Choice:
     operation_id: str | None = None
     budget_line_id: str | None = None
     shared: bool | None = None
+    recurring_id: str | None = None
 
 
 def resolve_many(
@@ -553,6 +706,7 @@ def resolve_many(
                     operation_id=choice.operation_id,
                     budget_line_id=choice.budget_line_id,
                     shared=choice.shared,
+                    recurring_id=choice.recurring_id,
                     device_id=device_id,
                     person_id=person_id,
                 )
@@ -593,9 +747,27 @@ def _proposal(op: Operation) -> dict[str, Any]:
     }
 
 
-def line_json(line: StatementLine, ops: dict[str, Operation] | None = None) -> dict[str, Any]:
-    """`candidate_details` : les doublons proposés, dans l'ordre de `candidates`."""
-    ops = ops or {}
+def _bill_proposal(bill: Recurring, line: StatementLine) -> dict[str, Any]:
+    due = bill_due(bill, operation_day(line.label, line.day))
+    return {
+        "id": bill.id,
+        "name": bill.name,
+        "kind": bill.kind,
+        "amount": bill.amount,
+        "estimated": bill.estimated,
+        "due": due.isoformat() if due else None,
+        "budget_line_id": bill.budget_line_id,
+    }
+
+
+def line_json(
+    line: StatementLine,
+    ops: dict[str, Operation] | None = None,
+    bills: dict[str, Recurring] | None = None,
+) -> dict[str, Any]:
+    """`candidate_details` : les doublons proposés, dans l'ordre de `candidates` ;
+    `bill_details` : les factures et abonnements proposés, dans l'ordre de `bill_candidates`."""
+    ops, bills = ops or {}, bills or {}
     return {
         "id": line.id,
         "position": line.position,
@@ -610,6 +782,10 @@ def line_json(line: StatementLine, ops: dict[str, Operation] | None = None) -> d
         "recurring_id": line.recurring_id,
         "score": line.score,
         "candidate_details": [_proposal(ops[c]) for c in line.candidates if c in ops],
+        "bill_candidates": line.bill_candidates,
+        "bill_details": [
+            _bill_proposal(bills[b], line) for b in line.bill_candidates if b in bills
+        ],
     }
 
 
@@ -641,5 +817,18 @@ def import_json(imp: StatementImport, with_lines: bool = True) -> dict[str, Any]
             if session is not None and ids
             else {}
         )
-        out["lines"] = [line_json(x, ops) for x in imp.lines]
+        bill_ids = {b for line in imp.lines for b in line.bill_candidates}
+        bills = (
+            {
+                r.id: r
+                for r in session.scalars(
+                    select(Recurring).where(
+                        Recurring.id.in_(bill_ids), Recurring.deleted_at.is_(None)
+                    )
+                )
+            }
+            if session is not None and bill_ids
+            else {}
+        )
+        out["lines"] = [line_json(x, ops, bills) for x in imp.lines]
     return out

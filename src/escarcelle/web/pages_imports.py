@@ -8,7 +8,7 @@ from starlette.datastructures import UploadFile
 
 from escarcelle.agents import service as agent_service
 from escarcelle.api.deps import get_session
-from escarcelle.db.models import Operation, StatementImport, StatementLine
+from escarcelle.db.models import Operation, Recurring, StatementImport, StatementLine
 from escarcelle.entities import DomainError
 from escarcelle.i18n import translate
 from escarcelle.imports import service
@@ -70,6 +70,17 @@ def import_detail(
         if ids
         else {}
     )
+    bill_ids = {b for line in imp.lines for b in line.bill_candidates}
+    bills = (
+        {
+            r.id: r
+            for r in session.scalars(
+                select(Recurring).where(Recurring.id.in_(bill_ids), Recurring.deleted_at.is_(None))
+            )
+        }
+        if bill_ids
+        else {}
+    )
     return render(
         request,
         session,
@@ -79,6 +90,9 @@ def import_detail(
         imp=imp,
         summary=service.import_json(imp, with_lines=False),
         ops=ops,
+        bills=bills,
+        bill_due=service.bill_due,
+        operation_day=service.operation_day,
     )
 
 
@@ -118,12 +132,13 @@ async def import_save(
     for line_id in form.getlist("sel"):
         line_id = str(line_id)
         action = str(form.get(f"act_{line_id}") or "")
-        action, _, operation_id = action.partition(":")  # « confirm:<opération> »
+        action, _, target = action.partition(":")  # « confirm:<opération> », « bill:<facture> »
         choices.append(
             service.Choice(
                 line_id,
                 action,
-                operation_id=none_if_empty(operation_id),
+                operation_id=none_if_empty(target) if action == "confirm" else None,
+                recurring_id=none_if_empty(target) if action == "bill" else None,
                 budget_line_id=none_if_empty(str(form.get(f"line_{line_id}") or "")),
                 shared=form.get(f"shared_{line_id}") == "on",
             )
@@ -139,3 +154,15 @@ async def import_save(
         text = translate("web.err_save_partial", locale, saved=saved, detail=detail)
         return redirect(request, "import_detail", import_id=import_id, err=text)
     return redirect(request, "import_detail", import_id=import_id, ok="saved")
+
+
+@router.post("/releves/{import_id}/analyser", name="import_rescan")
+def import_rescan(
+    request: Request, import_id: str, session: Session = Depends(get_session)
+) -> Response:
+    """« Analyser à nouveau » : doublons, factures et lignes de budget des lignes à revoir."""
+    imp = session.get(StatementImport, import_id)
+    if imp is None:
+        return redirect(request, "imports", err="notfound")
+    service.rescan(session, imp)
+    return redirect(request, "import_detail", import_id=import_id, ok="rescanned")

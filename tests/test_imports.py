@@ -502,3 +502,100 @@ def test_budget_line_prediction(client: TestClient, household: dict[str, Any]) -
         assert predictor.predict("intermarche", -1180)[0] == lines["pet_food"]
         assert predictor.predict("cinema pathe", -1200) == (None, 0)
         assert predictor.predict("intermarche", 1200) == (None, 0)  # pas de rentrée connue
+
+
+def test_bills_as_merge_targets_and_rescan(client: TestClient, household: dict[str, Any]) -> None:
+    """Une facture due et non payée est proposée à la fusion ; « Analyser à nouveau » prend en
+    compte une facture ajoutée après l'import, sans toucher aux lignes déjà traitées."""
+    auth, lines = household["auth"], household["lines"]
+    imp = upload(client, auth, "releve_joint.csv", household["joint"])
+    edf, salary = by_label(imp, "EDF"), by_label(imp, "SALAIRE")
+    assert edf["status"] == "new" and edf["bill_candidates"] == []
+    client.post(
+        f"{API}/imports/{imp['id']}/lines/{salary['id']}/resolve",
+        json={"action": "ignored"},
+        headers=auth,
+    )
+    bill = client.post(
+        f"{API}/recurring",
+        json={
+            "name": "EDF",
+            "amount": 7000,  # estimé : 64,00 € à ± 20 %
+            "estimated": True,
+            "anchor_date": "2026-10-18",
+            "budget_line_id": lines["energy"],
+        },
+        headers=auth,
+    ).json()["id"]
+    # Abonnement au montant exact, échéance la veille du débit, libellé sans rapport.
+    box = client.post(
+        f"{API}/recurring",
+        json={"name": "Box", "amount": 4250, "anchor_date": "2026-10-21", "account_id": None},
+        headers=auth,
+    ).json()["id"]
+
+    imp = client.post(f"{API}/imports/{imp['id']}/rescan", headers=auth).json()
+    assert imp["rescanned"] == 5  # tout sauf le salaire ignoré
+    assert by_label(imp, "SALAIRE")["status"] == "ignored"
+    edf = by_label(imp, "EDF")
+    assert edf["status"] == "to_confirm" and edf["bill_candidates"] == [bill]
+    details = edf["bill_details"][0]
+    assert details["name"] == "EDF" and details["due"] == "2026-11-18" and details["estimated"]
+    # Achat par carte au montant de la box (42,50 €, dû la veille) : pas son paiement.
+    assert by_label(imp, "PIZZERIA")["bill_candidates"] == []
+    assert by_label(imp, "SALAIRE")["bill_candidates"] == []  # un crédit ne règle pas de facture
+
+    # Fusion avec la facture : paiement lié, sur la ligne de la facture, au montant du relevé.
+    r = client.post(
+        f"{API}/imports/{imp['id']}/resolve",
+        json={"lines": [{"line_id": edf["id"], "action": "bill", "recurring_id": bill}]},
+        headers=auth,
+    ).json()
+    assert r["saved"] == 1 and r["refused"] == []
+    edf = by_label(r, "EDF")
+    assert edf["status"] == "created"
+    op = client.get(f"{API}/operations/{edf['operation_id']}", headers=auth).json()["data"]
+    assert op["recurring_id"] == bill and op["amount"] == 6400
+    assert op["allocations"][0]["budget_line_id"] == lines["energy"]
+
+    # Facture payée pour la période : plus proposée à une autre ligne du même mois.
+    extended = (FIXTURES / "releve_joint.csv").read_bytes() + (
+        "25/11/2026;PRLV SEPA EDF REGULARISATION;64,00;;\r\n"
+        "22/11/2026;PRLV SEPA FREE TELECOM;42,50;;\r\n".encode("cp1252")
+    )
+    nxt = upload(client, auth, "releve_suivant.csv", household["joint"], extended)
+    assert by_label(nxt, "REGULARISATION")["bill_candidates"] == []
+    # Prélèvement au montant exact de la box, dû la veille : proposé malgré le libellé.
+    free = by_label(nxt, "FREE")
+    assert free["status"] == "to_confirm" and free["bill_candidates"] == [box]
+
+
+def test_dashboard_bill_merge_and_rescan(client: TestClient, household: dict[str, Any]) -> None:
+    auth, lines = household["auth"], household["lines"]
+    client.post(
+        f"{API}/recurring",
+        json={"name": "EDF", "amount": 6400, "anchor_date": "2026-10-20"},
+        headers=auth,
+    )
+    imp = upload(client, auth, "releve_joint.csv", household["joint"])
+    page = client.get(f"/releves/{imp['id']}")
+    assert "Analyser à nouveau" in page.text
+    assert "Fusionner avec la facture « EDF »" in page.text
+    r = client.post(f"/releves/{imp['id']}/analyser", follow_redirects=False)
+    assert "ok=rescanned" in r.headers["location"]
+    edf = by_label(client.get(f"{API}/imports/{imp['id']}", headers=auth).json(), "EDF")
+    bill = edf["bill_candidates"][0]
+    # Facture hors budget : la ligne choisie à la revue est prise.
+    r = client.post(
+        f"/releves/{imp['id']}/enregistrer",
+        data={
+            "sel": [edf["id"]],
+            f"act_{edf['id']}": f"bill:{bill}",
+            f"line_{edf['id']}": lines["energy"],
+        },
+        follow_redirects=False,
+    )
+    assert "ok=saved" in r.headers["location"], r.headers["location"]
+    edf = by_label(client.get(f"{API}/imports/{imp['id']}", headers=auth).json(), "EDF")
+    op = client.get(f"{API}/operations/{edf['operation_id']}", headers=auth).json()["data"]
+    assert op["recurring_id"] == bill and op["allocations"][0]["budget_line_id"] == lines["energy"]
