@@ -199,21 +199,103 @@ def test_dashboard_review(client: TestClient, household: dict[str, Any]) -> None
     assert page.status_code == 200 and "PRLV SEPA EDF" in page.text
     assert "Doublon probable" in page.text and "Fusionner avec « Carrefour »" in page.text
     assert "Relevés" in client.get("/").text  # l'entrée apparaît dans le menu
+    assert 'name="sel"' in page.text and "Enregistrer la sélection" in page.text
+    assert "Créer les nouvelles" not in page.text  # remplacé par les cases à cocher
     import_id = r.headers["location"].split("/releves/")[1].split("?")[0]
     imp = client.get(f"{API}/imports/{import_id}", headers=household["auth"]).json()
-    edf = by_label(imp, "EDF")
+    edf, carrefour = by_label(imp, "EDF"), by_label(imp, "CARREFOUR")
+    salary, pizza = by_label(imp, "SALAIRE"), by_label(imp, "PIZZERIA")
+    save = f"/releves/{import_id}/enregistrer"
+    r = client.post(save, data={}, follow_redirects=False)
+    assert "err=nothing_selected" in r.headers["location"]
+    # Seules les lignes cochées sont enregistrées, chacune selon son action ; la ligne non
+    # cochée (pizzeria) garde son action choisie sans effet.
     r = client.post(
-        f"/releves/{import_id}/lignes/{edf['id']}",
+        save,
         data={
-            "action": "create",
-            "line": household["lines"]["energy"],
-            "shared_present": "1",
-            "shared": "on",
+            "sel": [edf["id"], carrefour["id"], salary["id"]],
+            f"act_{edf['id']}": "create",
+            f"line_{edf['id']}": household["lines"]["energy"],
+            f"shared_{edf['id']}": "on",
+            f"act_{carrefour['id']}": f"confirm:{household['ops']['Carrefour']}",
+            f"line_{carrefour['id']}": "",
+            f"act_{salary['id']}": "ignored",
+            f"act_{pizza['id']}": "personal",
         },
+        follow_redirects=False,
+    )
+    assert "ok=saved" in r.headers["location"], r.headers["location"]
+    imp = client.get(f"{API}/imports/{import_id}", headers=household["auth"]).json()
+    assert by_label(imp, "EDF")["status"] == "created"
+    assert by_label(imp, "CARREFOUR")["operation_id"] == household["ops"]["Carrefour"]
+    assert by_label(imp, "SALAIRE")["status"] == "ignored"
+    assert by_label(imp, "PIZZERIA")["status"] == "to_confirm"
+    # Renvoi du même formulaire (retour arrière) : rien n'est recréé, le refus est expliqué.
+    r = client.post(
+        save,
+        data={
+            "sel": [edf["id"]],
+            f"act_{edf['id']}": "create",
+            f"line_{edf['id']}": household["lines"]["energy"],
+        },
+        follow_redirects=False,
+    )
+    assert "err=" in r.headers["location"]
+    assert "d%C3%A9j%C3%A0+enregistr%C3%A9e" in r.headers["location"]
+    assert client.get(r.headers["location"]).status_code == 200
+    # Ancienne route unitaire, toujours là pour « Annuler ».
+    r = client.post(
+        f"/releves/{import_id}/lignes/{salary['id']}",
+        data={"action": "new"},
         follow_redirects=False,
     )
     assert "ok=saved" in r.headers["location"]
     assert client.get("/releves").status_code == 200
+
+
+def test_batch_resolve_api(client: TestClient, household: dict[str, Any]) -> None:
+    """Enregistrer la sélection (appli) : une ligne refusée n'empêche pas les autres."""
+    auth, lines = household["auth"], household["lines"]
+    imp = upload(client, auth, "releve_joint.csv", household["joint"])
+    edf, carrefour = by_label(imp, "EDF"), by_label(imp, "CARREFOUR")
+    boulangerie = [x for x in imp["lines"] if "BOULANGERIE" in x["label"]]
+    r = client.post(
+        f"{API}/imports/{imp['id']}/resolve",
+        json={
+            "lines": [
+                {"line_id": edf["id"], "action": "create", "budget_line_id": lines["energy"]},
+                {
+                    "line_id": carrefour["id"],
+                    "action": "confirm",
+                    "operation_id": household["ops"]["Carrefour"],
+                },
+                # dépense sans ligne de budget : refusée seule
+                {"line_id": boulangerie[0]["id"], "action": "create"},
+                {"line_id": boulangerie[1]["id"], "action": "personal"},
+            ]
+        },
+        headers=auth,
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["saved"] == 3
+    assert body["refused"] == [
+        {"line_id": boulangerie[0]["id"], "message": "choisissez une ligne de dépenses"}
+    ]
+    status = {x["id"]: x["status"] for x in body["lines"]}
+    assert status[edf["id"]] == "created" and status[carrefour["id"]] == "matched"
+    assert status[boulangerie[0]["id"]] == "new" and status[boulangerie[1]["id"]] == "personal"
+    ops = client.get(f"{API}/operations", headers=auth).json()
+    assert sum(1 for op in ops if (op["data"].get("origin") or "").startswith("PRLV SEPA EDF")) == 1
+    # Ligne d'un autre relevé, ou ligne déjà enregistrée : refusées, rien ne change.
+    again = client.post(
+        f"{API}/imports/{imp['id']}/resolve",
+        json={
+            "lines": [{"line_id": edf["id"], "action": "create", "budget_line_id": lines["energy"]}]
+        },
+        headers=auth,
+    ).json()
+    assert again["saved"] == 0 and again["refused"][0]["message"] == "ligne déjà enregistrée"
 
 
 def test_statement_replaces_auto_recorded_due(

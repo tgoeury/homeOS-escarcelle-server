@@ -96,7 +96,6 @@
   "web.count": "{n} opérations",
   "web.counterpart": "Compte d’en face",
   "web.create": "Créer",
-  "web.create_all": "Créer les nouvelles avec la ligne prédite",
   "web.currency": "Devise",
   "web.custom_from": "Du",
   "web.custom_split": "Répartition particulière pour cette opération",
@@ -331,5 +330,12 @@
   "web.ok_apk_checked": "Le serveur a déjà la dernière version.",
   "web.merge": "Fusionner avec",
   "web.merge_help": "L’opération saisie garde sa ligne de budget, son payeur et ses notes ; le montant et la date d’achat du relevé la remplacent.",
-  "web.not_duplicate": "Pas un doublon : créer l’opération"
+  "web.not_duplicate": "Pas un doublon : créer l’opération",
+  "web.err_save_partial": "{saved} ligne(s) enregistrée(s). Refusée(s) : {detail}",
+  "web.err_nothing_selected": "Cochez au moins une ligne à enregistrer.",
+  "web.save_selected": "Enregistrer la sélection",
+  "web.select_all": "Tout cocher",
+  "web.select_line": "Enregistrer cette ligne",
+  "web.review_help": "Choisissez l’action de chaque ligne, cochez celles à valider puis « Enregistrer la sélection ». Modifier une ligne la coche.",
+  "web.action_create": "Créer l’opération"
 }

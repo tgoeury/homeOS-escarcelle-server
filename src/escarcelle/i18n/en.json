@@ -96,7 +96,6 @@
   "web.count": "{n} entries",
   "web.counterpart": "Other account",
   "web.create": "Create",
-  "web.create_all": "Create new entries with the predicted line",
   "web.currency": "Currency",
   "web.custom_from": "From",
   "web.custom_split": "Custom split for this entry",
@@ -331,5 +330,12 @@
   "web.ok_apk_checked": "The server already has the latest version.",
   "web.merge": "Merge with",
   "web.merge_help": "The entered operation keeps its budget line, payer and notes; the statement's amount and purchase date replace its own.",
-  "web.not_duplicate": "Not a duplicate: create the operation"
+  "web.not_duplicate": "Not a duplicate: create the operation",
+  "web.err_save_partial": "{saved} line(s) saved. Refused: {detail}",
+  "web.err_nothing_selected": "Tick at least one line to save.",
+  "web.save_selected": "Save selection",
+  "web.select_all": "Select all",
+  "web.select_line": "Save this line",
+  "web.review_help": "Choose the action for each line, tick the ones to validate, then “Save selection”. Changing a line ticks it.",
+  "web.action_create": "Create the operation"
 }

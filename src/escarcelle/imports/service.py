@@ -509,10 +509,68 @@ def resolve(
     return line
 
 
+@dataclass
+class Choice:
+    """Décision prise à la revue pour une ligne cochée (« Enregistrer »)."""
+
+    line_id: str
+    action: str
+    operation_id: str | None = None
+    budget_line_id: str | None = None
+    shared: bool | None = None
+
+
+def resolve_many(
+    session: Session,
+    imp: StatementImport,
+    choices: list[Choice],
+    device_id: str,
+    person_id: str | None = None,
+) -> tuple[int, list[tuple[StatementLine | None, str]]]:
+    """Applique d'un coup les décisions des lignes cochées : (enregistrées, refus).
+
+    Chaque ligne passe dans son propre point de sauvegarde : une ligne refusée (opération
+    déjà fusionnée, ligne de budget manquante…) est annulée seule, les autres sont gardées.
+    """
+    lines = {line.id: line for line in imp.lines}
+    saved = 0
+    refused: list[tuple[StatementLine | None, str]] = []
+    for choice in choices:
+        line = lines.get(choice.line_id)
+        if line is None:
+            refused.append((None, "ligne introuvable"))
+            continue
+        if line.status in LINKED and choice.action != "new":
+            # page restée ouverte ou envoyée deux fois : ne pas créer l'opération une 2e fois
+            refused.append((line, "ligne déjà enregistrée"))
+            continue
+        try:
+            with session.begin_nested():
+                resolve(
+                    session,
+                    line,
+                    choice.action,
+                    operation_id=choice.operation_id,
+                    budget_line_id=choice.budget_line_id,
+                    shared=choice.shared,
+                    device_id=device_id,
+                    person_id=person_id,
+                )
+            saved += 1
+        except (DomainError, ValueError) as exc:  # ValueError : données refusées par le schéma
+            session.refresh(line)
+            refused.append((line, str(exc)))
+    return saved, refused
+
+
 def create_all(
     session: Session, imp: StatementImport, device_id: str, person_id: str | None = None
 ) -> int:
-    """Crée en lot les opérations des lignes nouvelles qui ont une ligne suggérée."""
+    """Crée en lot les opérations des lignes nouvelles qui ont une ligne suggérée.
+
+    Remplacé à la revue par les cases à cocher (`resolve_many`) ; gardé pour les applis qui
+    n'ont pas encore les cases à cocher.
+    """
     count = 0
     for line in imp.lines:
         if line.status == "new" and line.suggested_line_id:

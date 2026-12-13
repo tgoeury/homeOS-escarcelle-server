@@ -14,14 +14,21 @@
   {% for s in ["matched", "to_confirm", "new", "created", "personal", "ignored"] if summary.counts.get(s) %}
     <span class="tag">{{ t("web.status_" ~ s) }} · {{ summary.counts[s] }}</span>
   {% endfor %}
-  {% if summary.counts.get("new") %}
-  <form method="post" action="{{ url_for('import_create_all', import_id=imp.id) }}"><button class="btn btn-primary">{{ icon('ph-check') }} {{ t("web.create_all") }}</button></form>
-  {% endif %}
 </div>
-<table class="table">
-  <thead><tr><th>{{ t("web.date") }}</th><th>{{ t("web.label") }}</th><th class="num">{{ t("web.amount") }}</th><th class="wide">{{ t("web.reconcile") }}</th></tr></thead>
+{% set pending = summary.counts.get("new", 0) + summary.counts.get("to_confirm", 0) %}
+{% if pending %}<p class="small muted">{{ t("web.review_help") }}</p>{% endif %}
+{# Les champs des lignes à revoir sont rattachés à ce formulaire (attribut form) : les boutons
+   « Annuler » des lignes déjà traitées restent des formulaires à part. #}
+<form id="batch" method="post" action="{{ url_for('import_save', import_id=imp.id) }}"></form>
+<table class="table review">
+  <thead><tr>
+    <th class="pick">{% if pending %}<input type="checkbox" class="sel-all" aria-label="{{ t('web.select_all') }}" title="{{ t('web.select_all') }}">{% endif %}</th>
+    <th>{{ t("web.date") }}</th><th>{{ t("web.label") }}</th><th class="num">{{ t("web.amount") }}</th><th class="wide">{{ t("web.reconcile") }}</th>
+  </tr></thead>
   {% for line in imp.lines %}
-  <tr>
+  {% set open_line = line.status in ["new", "to_confirm"] %}
+  <tr {% if open_line %}data-pending{% endif %}>
+    <td class="pick">{% if open_line %}<input type="checkbox" class="sel" name="sel" value="{{ line.id }}" form="batch" aria-label="{{ t('web.select_line') }}">{% endif %}</td>
     <td class="small">{{ day(line.day) }}</td>
     <td>{{ line.label }}</td>
     <td class="num {{ 'hi' if line.amount > 0 }}">{{ "+" if line.amount > 0 else "−" }}{{ money(line.amount | abs) }}</td>
@@ -36,30 +43,62 @@
         <span class="muted">{{ t("web.status_" ~ line.status) }}</span>
         <form method="post" action="{{ act }}" class="inline"><input type="hidden" name="action" value="new"><button class="btn btn-ghost small">{{ t("web.undo") }}</button></form>
       {% else %}
-        {% if line.status == "to_confirm" %}
-          {% for cid in line.candidates if cid in ops and not ops[cid].deleted_at %}{% set c = ops[cid] %}
-            <form method="post" action="{{ act }}" class="inline">
-              <input type="hidden" name="action" value="confirm"><input type="hidden" name="operation_id" value="{{ c.id }}">
-              <button class="btn {{ 'btn-primary' if loop.first else 'btn-secondary' }} small" title="{{ t('web.merge_help') }}">{{ icon('ph-git-merge', 14) }} {{ t("web.merge") }} « {{ c.origin or c.note or "?" }} » · {{ day(c.day) }}{% if c.amount != line.amount | abs %} · {{ money(c.amount) }} → {{ money(line.amount | abs) }}{% endif %}{% if c.allocations %} · {{ lookups.line_label(c.allocations[0].budget_line_id) }}{% endif %}</button>
-            </form>
-          {% endfor %}
-          <p class="small muted">{{ t("web.not_duplicate") }}</p>
-        {% endif %}
-        <form method="post" action="{{ act }}" class="field-row">
-          <input type="hidden" name="action" value="create"><input type="hidden" name="shared_present" value="1">
-          <select class="input" name="line">
-            <option value="">{{ t("web.line") }} —</option>
-            {% for l in lookups.ordered("expense") %}<option value="{{ l.id }}" {{ 'selected' if line.suggested_line_id == l.id }}>{{ lookups.line_label(l.id) }}</option>{% endfor %}
-            {% if line.amount > 0 %}{% for l in lookups.ordered("income") %}<option value="{{ l.id }}" {{ 'selected' if line.suggested_line_id == l.id }}>{{ lookups.line_label(l.id) }}</option>{% endfor %}{% endif %}
+        {% set ns = namespace(cands=[]) %}
+        {% for cid in line.candidates if cid in ops and not ops[cid].deleted_at %}{% set ns.cands = ns.cands + [ops[cid]] %}{% endfor %}
+        <div class="field-row">
+          {% if line.status == "to_confirm" %}<span class="tag">{{ t("web.status_to_confirm") }}</span>{% endif %}
+          <select class="input act" name="act_{{ line.id }}" form="batch" aria-label="{{ t('web.reconcile') }}" {% if ns.cands %}title="{{ t('web.merge_help') }}"{% endif %}>
+            {% for c in ns.cands %}
+            <option value="confirm:{{ c.id }}" {{ 'selected' if loop.first }}>{{ t("web.merge") }} « {{ c.origin or c.note or "?" }} » · {{ day(c.day) }}{% if c.amount != line.amount | abs %} · {{ money(c.amount) }} → {{ money(line.amount | abs) }}{% endif %}{% if c.allocations %} · {{ lookups.line_label(c.allocations[0].budget_line_id) }}{% endif %}</option>
+            {% endfor %}
+            <option value="create" {{ 'selected' if not ns.cands }}>{{ t("web.action_create") }}</option>
+            <option value="personal">{{ t("web.status_personal") }}</option>
+            <option value="ignored">{{ t("web.ignore") }}</option>
           </select>
-          <label class="check small"><input type="checkbox" name="shared" {{ 'checked' if not (imp.account_id in lookups.account and lookups.account[imp.account_id].owner_id) }}> {{ t("web.shared") }}</label>
-          <button class="btn btn-primary small">{{ t("web.create") }}</button>
-        </form>
-        <form method="post" action="{{ act }}" class="inline"><input type="hidden" name="action" value="personal"><button class="btn btn-ghost small">{{ t("web.status_personal") }}</button></form>
-        <form method="post" action="{{ act }}" class="inline"><input type="hidden" name="action" value="ignored"><button class="btn btn-ghost small">{{ t("web.ignore") }}</button></form>
+          <span class="field-row create-opts">
+            <select class="input" name="line_{{ line.id }}" form="batch" aria-label="{{ t('web.line') }}">
+              <option value="">{{ t("web.line") }} —</option>
+              {% for l in lookups.ordered("expense") %}<option value="{{ l.id }}" {{ 'selected' if line.suggested_line_id == l.id }}>{{ lookups.line_label(l.id) }}</option>{% endfor %}
+              {% if line.amount > 0 %}{% for l in lookups.ordered("income") %}<option value="{{ l.id }}" {{ 'selected' if line.suggested_line_id == l.id }}>{{ lookups.line_label(l.id) }}</option>{% endfor %}{% endif %}
+            </select>
+            <label class="check small"><input type="checkbox" name="shared_{{ line.id }}" form="batch" {{ 'checked' if not (imp.account_id in lookups.account and lookups.account[imp.account_id].owner_id) }}> {{ t("web.shared") }}</label>
+          </span>
+        </div>
       {% endif %}
     </td>
   </tr>
   {% endfor %}
 </table>
+{% if pending %}
+<div class="savebar">
+  <button class="btn btn-primary" form="batch">{{ icon('ph-check') }} {{ t("web.save_selected") }} <span class="sel-count"></span></button>
+</div>
+<script>
+  // Revue d'un relevé : modifier une ligne la coche ; « Tout cocher » ; compteur du bouton.
+  (() => {
+    const rows = [...document.querySelectorAll("tr[data-pending]")];
+    const all = document.querySelector(".sel-all");
+    const count = document.querySelector(".sel-count");
+    const save = document.querySelector(".savebar button");
+    const refresh = () => {
+      const n = rows.filter(r => r.querySelector(".sel").checked).length;
+      count.textContent = n ? `(${n})` : "";
+      save.disabled = n === 0;
+      all.checked = n === rows.length;
+      all.indeterminate = n > 0 && n < rows.length;
+    };
+    rows.forEach(r => {
+      const box = r.querySelector(".sel"), act = r.querySelector(".act"), opts = r.querySelector(".create-opts");
+      const showOpts = () => { opts.hidden = act.value !== "create"; };
+      act.addEventListener("change", showOpts);
+      showOpts();
+      r.querySelectorAll("select, input:not(.sel)").forEach(el =>
+        el.addEventListener("change", () => { box.checked = true; refresh(); }));
+      box.addEventListener("change", refresh);
+    });
+    all.addEventListener("change", () => { rows.forEach(r => { r.querySelector(".sel").checked = all.checked; }); refresh(); });
+    refresh();
+  })();
+</script>
+{% endif %}
 {% endblock %}

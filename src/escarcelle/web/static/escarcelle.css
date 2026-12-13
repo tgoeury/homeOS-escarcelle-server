@@ -131,6 +131,10 @@ details summary { cursor: pointer; color: var(--accent); }
 .table tr.child td:first-child { padding-left: 28px; font-size: 13px; }
 .table td a { color: var(--text); text-decoration: none; } .table td a:hover { color: var(--accent); }
 .table .wide { width: 35%; }
+.table .pick { width: 28px; padding-right: 0; } .table .pick input { width: 16px; height: 16px; accent-color: var(--accent); }
+.table.review .wide { width: 55%; } .table.review .field-row { gap: 8px; align-items: center; } .create-opts { flex-wrap: nowrap; }
+.savebar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding: 12px 0; margin-top: 8px;
+  background: var(--bg); border-top: 1px solid var(--divider); }
 .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--on-accent-soft); }
 .toast { display: flex; align-items: center; gap: 8px; padding: 10px 14px; margin-bottom: 16px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .toast-error { color: var(--accent-hi); }

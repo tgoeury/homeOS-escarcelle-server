@@ -104,6 +104,41 @@ def resolve_line(
     return service.line_json(line)
 
 
+class LineResolution(Resolution):
+    line_id: Id
+
+
+class BatchResolution(BaseModel):
+    lines: list[LineResolution]
+
+
+@router.post("/{import_id}/resolve")
+def resolve_lines(
+    import_id: Id,
+    body: BatchResolution,
+    session: Session = Depends(get_session),
+    caller: Caller = Depends(get_caller),
+) -> dict[str, Any]:
+    """Enregistre d'un coup les lignes cochées à la revue. Une ligne refusée n'empêche pas les
+    autres : `refused` donne son identifiant et le motif ; l'import est renvoyé à jour."""
+    imp = _import(session, import_id)
+    saved, refused = service.resolve_many(
+        session,
+        imp,
+        [service.Choice(**x.model_dump()) for x in body.lines],
+        caller.device_id,
+        caller.person_id,
+    )
+    session.refresh(imp)
+    return {
+        "saved": saved,
+        "refused": [
+            {"line_id": line.id if line else None, "message": message} for line, message in refused
+        ],
+        **service.import_json(imp),
+    }
+
+
 @router.post("/{import_id}/create-all")
 def create_all(
     import_id: Id, session: Session = Depends(get_session), caller: Caller = Depends(get_caller)

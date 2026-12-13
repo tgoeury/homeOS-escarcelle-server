@@ -10,8 +10,10 @@ from escarcelle.agents import service as agent_service
 from escarcelle.api.deps import get_session
 from escarcelle.db.models import Operation, StatementImport, StatementLine
 from escarcelle.entities import DomainError
+from escarcelle.i18n import translate
 from escarcelle.imports import service
 from escarcelle.imports.parsers import StatementError
+from escarcelle.services import calc
 from escarcelle.web.core import DASHBOARD_DEVICE, Lookups, none_if_empty, redirect, render
 
 router = APIRouter()
@@ -103,11 +105,37 @@ async def import_resolve(
     return redirect(request, "import_detail", import_id=import_id, ok="saved")
 
 
-@router.post("/releves/{import_id}/tout-creer", name="import_create_all")
-def import_create_all(
+@router.post("/releves/{import_id}/enregistrer", name="import_save")
+async def import_save(
     request: Request, import_id: str, session: Session = Depends(get_session)
 ) -> Response:
+    """Enregistre les lignes cochées, chacune selon l'action choisie sur sa ligne."""
     imp = session.get(StatementImport, import_id)
-    if imp is not None:
-        service.create_all(session, imp, DASHBOARD_DEVICE)
+    if imp is None:
+        return redirect(request, "imports", err="notfound")
+    form = await request.form()
+    choices = []
+    for line_id in form.getlist("sel"):
+        line_id = str(line_id)
+        action = str(form.get(f"act_{line_id}") or "")
+        action, _, operation_id = action.partition(":")  # « confirm:<opération> »
+        choices.append(
+            service.Choice(
+                line_id,
+                action,
+                operation_id=none_if_empty(operation_id),
+                budget_line_id=none_if_empty(str(form.get(f"line_{line_id}") or "")),
+                shared=form.get(f"shared_{line_id}") == "on",
+            )
+        )
+    if not choices:
+        return redirect(request, "import_detail", import_id=import_id, err="nothing_selected")
+    saved, refused = service.resolve_many(session, imp, choices, DASHBOARD_DEVICE)
+    if refused:
+        detail = " ; ".join(
+            f"« {line.label if line else '?'} » : {message}" for line, message in refused
+        )
+        locale = calc.household(session).locale
+        text = translate("web.err_save_partial", locale, saved=saved, detail=detail)
+        return redirect(request, "import_detail", import_id=import_id, err=text)
     return redirect(request, "import_detail", import_id=import_id, ok="saved")
