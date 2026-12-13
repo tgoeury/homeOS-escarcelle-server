@@ -280,3 +280,46 @@ def test_second_payment_of_a_due_is_ignored(client: TestClient) -> None:
     # Le mois suivant, c'est une nouvelle période : acceptée.
     january = upsert("operation", uuid7(), 3, **{**paid, "date": "2027-01-05"})
     assert b.sync([january])["results"][0]["status"] == "applied"
+
+
+# ── Recalage des comptes (solde par recalage) ────────────────────────────────────────────
+def _account(phone: Phone, account_id: str) -> dict[str, Any]:
+    """État retenu par le serveur (un téléphone ne reçoit pas ses propres envois)."""
+    data: dict[str, Any] = phone.get(f"/accounts/{account_id}")["data"]
+    return data
+
+
+def test_account_calibration_syncs(client: TestClient, phone: Phone) -> None:
+    other = Phone(client, "Téléphone B")
+    acc = uuid7()
+    phone.sync(
+        [upsert("account", acc, 1, name="Joint", balance_date="2026-12-08", balance_amount=103890)]
+    )
+    other.sync_all()
+    data = other.store[("account", acc)]["data"]
+    assert data["balance_date"] == "2026-12-08"
+    assert data["balance_amount"] == 103890
+
+
+def test_old_phone_keeps_calibration(client: TestClient, phone: Phone) -> None:
+    acc = uuid7()
+    phone.sync(
+        [upsert("account", acc, 1, name="Joint", balance_date="2026-12-08", balance_amount=103890)]
+    )
+    # Téléphone d'une version antérieure : le compte arrive sans les champs du recalage.
+    phone.sync([upsert("account", acc, 2, name="Compte commun")])
+    data = _account(phone, acc)
+    assert data["name"] == "Compte commun"
+    assert data["balance_date"] == "2026-12-08"
+    assert data["balance_amount"] == 103890
+
+
+def test_null_clears_calibration(client: TestClient, phone: Phone) -> None:
+    acc = uuid7()
+    phone.sync(
+        [upsert("account", acc, 1, name="Joint", balance_date="2026-12-08", balance_amount=-2000)]
+    )
+    phone.sync([upsert("account", acc, 2, name="Joint", balance_date=None, balance_amount=None)])
+    data = _account(phone, acc)
+    assert data["balance_date"] is None
+    assert data["balance_amount"] is None

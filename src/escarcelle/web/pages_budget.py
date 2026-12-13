@@ -25,7 +25,9 @@ from escarcelle.domain.periods import (
     Window,
     custom_window,
     elapsed_days,
+    scale_amount,
     shift,
+    spread_targets,
     window_for,
 )
 from escarcelle.entities import soft_delete
@@ -106,6 +108,7 @@ def budgets(
             rows.append({"line": child, "child": True, "status": status(child.id), "consumed": c})
     glob = status(None)
     consumed = consumption(snap.operations, snap.lines, window, None, who)
+    totals = budget_totals(rows)
     planned_total = planned(upcoming, snap.lines, window, None, who)
     top_statuses = [r["status"] for r in rows if not r["child"] and r["status"]]
     envelope = glob.amount if glob else (sum(s.amount for s in top_statuses) or None)
@@ -124,6 +127,7 @@ def budgets(
         offset=offset,
         person=person,
         consumed=consumed,
+        totals=totals,
         planned=planned_total,
         envelope=envelope,
         over=over,
@@ -201,13 +205,39 @@ def line_detail(
     )
 
 
+def budget_totals(rows: list[dict[str, Any]]) -> dict[str, int]:
+    """Ligne « Total » du tableau des budgets.
+
+    Consommé : somme des lignes parentes (leur consommé inclut déjà leurs sous-lignes).
+    Limite : celle de chaque ligne parente, ou à défaut la somme des limites de ses sous-lignes.
+    """
+    consumed = limit = 0
+    parent: dict[str, Any] | None = None
+    children_limit = 0
+
+    def close() -> int:
+        if parent is None:
+            return 0
+        return parent["status"].amount if parent["status"] else children_limit
+
+    for r in rows:
+        if not r["child"]:
+            limit += close()
+            parent, children_limit = r, 0
+            consumed += r["status"].consumed if r["status"] else r["consumed"]
+        elif r["status"]:
+            children_limit += r["status"].amount
+    limit += close()
+    return {"consumed": consumed, "limit": limit}
+
+
 @router.post("/limites", name="limit_save")
 async def limit_save(request: Request, session: Session = Depends(get_session)) -> Response:
     form = {k: str(v) for k, v in (await request.form()).items()}
     line_id = form.get("line_id", GLOBAL)
     limit_id = form.get("id") or None
     try:
-        write(
+        saved = write(
             session,
             "budget_limit",
             session.get(BudgetLimit, limit_id) if limit_id else None,
@@ -225,9 +255,50 @@ async def limit_save(request: Request, session: Session = Depends(get_session)) 
                 else None,
             },
         )
+        if form.get("spread"):
+            assert isinstance(saved, BudgetLimit)
+            spread_limit(session, saved)
     except ValueError as exc:
         return redirect(request, "line_detail", line_id=line_id, err=str(exc))
     return redirect(request, "line_detail", line_id=line_id, ok="saved")
+
+
+def spread_limit(session: Session, source: BudgetLimit) -> None:
+    """« Appliquer aux autres périodes » : met la limite des mêmes ligne et portée (foyer ou
+    personne) au montant proportionnel pour chaque autre période ; remplace le montant d'une
+    limite existante, sinon la crée."""
+    period = PeriodType(source.period)
+    for target in spread_targets(period):
+        existing = next(
+            (
+                row
+                for row in session.scalars(
+                    select(BudgetLimit).where(
+                        BudgetLimit.deleted_at.is_(None),
+                        BudgetLimit.budget_line_id.is_(None)
+                        if source.budget_line_id is None
+                        else BudgetLimit.budget_line_id == source.budget_line_id,
+                        BudgetLimit.person_id.is_(None)
+                        if source.person_id is None
+                        else BudgetLimit.person_id == source.person_id,
+                        BudgetLimit.period == target.value,
+                    )
+                )
+            ),
+            None,
+        )
+        write(
+            session,
+            "budget_limit",
+            existing,
+            existing.id if existing else uuid7(),
+            {
+                "budget_line_id": source.budget_line_id,
+                "person_id": source.person_id,
+                "period": target.value,
+                "amount": scale_amount(source.amount, period, target),
+            },
+        )
 
 
 @router.post("/limites/{limit_id}/supprimer", name="limit_delete")

@@ -1,9 +1,9 @@
 """Objectifs, factures, paramètres globaux, sauvegardes, conflits, exports."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -333,12 +333,15 @@ def settings_page(
     session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> HTMLResponse:
+    lookups = Lookups(session)
+    today = datetime.now(settings.tz).date()
     return render(
         request,
         session,
         "settings.html",
         active="settings",
-        lookups=Lookups(session),
+        lookups=lookups,
+        balances={a.id: calc.balance_at(session, a, today) for a in lookups.accounts},
         pin_enabled=bool(settings.dashboard_pin),
     )
 
@@ -419,6 +422,111 @@ async def account_save(request: Request, session: Session = Depends(get_session)
         )
     except ValueError as exc:
         return redirect(request, "settings", err=str(exc))
+    return redirect(request, "settings", ok="saved")
+
+
+def _account_fields(acc: Account) -> dict[str, Any]:
+    """Champs actuels d'un compte, pour le réécrire en ne changeant que son recalage."""
+    return {
+        "name": acc.name,
+        "bank": acc.bank,
+        "kind": acc.kind,
+        "owner_id": acc.owner_id,
+        "iban_hint": acc.iban_hint,
+        "archived": acc.archived,
+    }
+
+
+def _account_balance_page(
+    request: Request,
+    session: Session,
+    acc: Account,
+    today: date,
+    form: dict[str, str] | None = None,
+    error: str | None = None,
+) -> HTMLResponse:
+    form = form or {}
+    gap = None
+    if error is None and form.get("action") == "preview":
+        day = date.fromisoformat(form["date"])
+        computed = calc.balance_at(session, acc, day)
+        entered = amount(form.get("amount"))
+        if computed is not None and entered is not None:
+            gap = {"computed": computed, "gap": entered - computed, "date": day}
+    return render(
+        request,
+        session,
+        "account_balance.html",
+        active="settings",
+        account=acc,
+        current=calc.balance_at(session, acc, today),
+        today=today,
+        form=form,
+        gap=gap,
+        error=error,
+    )
+
+
+@router.get(
+    "/parametres/comptes/{account_id}/solde", response_class=HTMLResponse, name="account_balance"
+)
+def account_balance_page(
+    request: Request,
+    account_id: str,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
+    acc = session.get(Account, account_id)
+    if acc is None or acc.deleted_at is not None:
+        raise HTTPException(status_code=404)
+    return _account_balance_page(request, session, acc, datetime.now(settings.tz).date())
+
+
+@router.post("/parametres/comptes/{account_id}/solde", name="account_balance_save")
+async def account_balance_save(
+    request: Request,
+    account_id: str,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    """« Ajuster au solde de la banque » : aperçu de l'écart, enregistrement ou retrait."""
+    acc = session.get(Account, account_id)
+    if acc is None or acc.deleted_at is not None:
+        raise HTTPException(status_code=404)
+    today = datetime.now(settings.tz).date()
+    form = await _form(request)
+    action = form.get("action", "save")
+    if action == "clear":
+        write(
+            session,
+            "account",
+            acc,
+            acc.id,
+            {**_account_fields(acc), "balance_date": None, "balance_amount": None},
+        )
+        return redirect(request, "settings", ok="saved")
+    try:
+        day = date.fromisoformat(form.get("date", ""))
+    except ValueError:
+        return _account_balance_page(request, session, acc, today, form, error="bad_date")
+    if day > today:
+        return _account_balance_page(request, session, acc, today, form, error="future_date")
+    try:
+        cents = amount(form.get("amount"))
+    except ValueError as exc:
+        return _account_balance_page(request, session, acc, today, form, error=str(exc))
+    if action == "preview":
+        return _account_balance_page(request, session, acc, today, form)
+    try:
+        write(
+            session,
+            "account",
+            acc,
+            acc.id,
+            {**_account_fields(acc), "balance_date": day, "balance_amount": cents},
+        )
+    except ValueError as exc:
+        return _account_balance_page(request, session, acc, today, form, error=str(exc))
     return redirect(request, "settings", ok="saved")
 
 

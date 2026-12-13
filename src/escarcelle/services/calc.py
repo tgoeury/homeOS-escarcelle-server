@@ -21,6 +21,7 @@ from escarcelle.db.models import (
 )
 from escarcelle.db.models import Operation as OperationRow
 from escarcelle.domain import balance as dom_balance
+from escarcelle.domain.accounts import Movement, account_balance
 from escarcelle.domain.budget import (
     Allocation,
     Direction,
@@ -220,6 +221,44 @@ def balance_report(session: Session) -> dict[str, Any]:
         "balances": result,
         "suggestions": [s.__dict__ for s in dom_balance.suggest_settlements(result)],
     }
+
+
+def balance_at(session: Session, account: Account, day: date) -> int | None:
+    """Solde du compte au jour `day` depuis son dernier recalage ; None si le compte n'est pas
+    recalé ou si le recalage est postérieur à `day` (il ne dit rien d'avant lui)."""
+    if account.balance_date is None or account.balance_date > day:
+        return None
+    rows = session.execute(
+        select(OperationRow.day, OperationRow.direction, OperationRow.amount).where(
+            OperationRow.deleted_at.is_(None),
+            OperationRow.account_id == account.id,
+            OperationRow.day > account.balance_date,
+            OperationRow.day <= day,
+        )
+    ).all()
+    movements = [Movement(r.day, Direction(r.direction), r.amount) for r in rows]
+    return account_balance(account.balance_date, account.balance_amount, movements, day)
+
+
+def accounts_report(session: Session, today: date) -> list[dict[str, Any]]:
+    """Comptes suivis (non archivés, recalés) et leur solde du jour, pour l'accueil."""
+    out = []
+    accounts = session.scalars(
+        select(Account).where(Account.deleted_at.is_(None), Account.archived.is_(False))
+    ).all()
+    for acc in accounts:
+        balance = balance_at(session, acc, today)
+        if balance is None:
+            continue
+        out.append(
+            {
+                "id": acc.id,
+                "name": acc.name,
+                "balance": balance,
+                "balance_date": acc.balance_date,
+            }
+        )
+    return out
 
 
 def goals_report(session: Session, today: date) -> list[dict[str, Any]]:

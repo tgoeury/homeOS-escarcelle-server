@@ -25,26 +25,29 @@
     {% endif %}
   </section>
 
-  <section class="card">
-    <div class="kicker">{{ t("web.split_title") }}</div>
-    <div class="persons">
-      {% for p in lookups.active_persons %}
-        <div><div class="muted small">{{ p.name }}</div><div class="stat">{{ money(by_person.get(p.id, 0), False) }}</div></div>
-      {% endfor %}
-    </div>
-    {% set b = balance.balances %}
-    {% if balance.suggestions %}
-      {% for s in balance.suggestions %}
-        <form method="post" action="{{ url_for('settle') }}" class="row-between">
-          <span>{{ t("web.owes", debtor=lookups.person[s.from_person].name if s.from_person in lookups.person else '?', creditor=lookups.person[s.to_person].name if s.to_person in lookups.person else '?', amount=money(s.amount)) }}</span>
-          <input type="hidden" name="from_person" value="{{ s.from_person }}"><input type="hidden" name="to_person" value="{{ s.to_person }}">
-          <input type="hidden" name="amount" value="{{ s.amount }}">
-          <button class="btn btn-ghost" type="submit">{{ t("web.settle") }}</button>
-        </form>
-      {% endfor %}
+  <section class="card" id="accounts-card">
+    <div class="kicker">{{ t("web.accounts_title") }}</div>
+    {% if accounts %}
+      <div class="persons">
+        {% for a in accounts %}
+          <div>
+            <div class="muted small">{{ a.name }}</div>
+            <div class="stat">{{ money(a.balance) }}</div>
+            <div class="muted small">{{ t("web.calibrated_on", date=a.balance_date.strftime("%d/%m")) }}</div>
+          </div>
+        {% endfor %}
+      </div>
     {% else %}
-      <p class="muted">{{ t("web.square") }}</p>
+      <a class="btn btn-ghost" href="{{ url_for('settings') }}#accounts">{{ t("web.set_account_balances") }}</a>
     {% endif %}
+    {% for s in balance.suggestions %}
+      <form method="post" action="{{ url_for('settle') }}" class="row-between">
+        <span>{{ t("web.owes", debtor=lookups.person[s.from_person].name if s.from_person in lookups.person else '?', creditor=lookups.person[s.to_person].name if s.to_person in lookups.person else '?', amount=money(s.amount)) }}</span>
+        <input type="hidden" name="from_person" value="{{ s.from_person }}"><input type="hidden" name="to_person" value="{{ s.to_person }}">
+        <input type="hidden" name="amount" value="{{ s.amount }}">
+        <button class="btn btn-ghost" type="submit">{{ t("web.settle") }}</button>
+      </form>
+    {% endfor %}
   </section>
 </div>
 

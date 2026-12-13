@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from escarcelle.domain.accounts import Movement, account_balance
 from escarcelle.domain.balance import Settlement, balances, suggest_settlements
 from escarcelle.domain.budget import (
     Allocation,
@@ -29,7 +30,9 @@ from escarcelle.domain.periods import (
     Window,
     div_round,
     elapsed_days,
+    scale_amount,
     shift,
+    spread_targets,
     window_for,
 )
 from escarcelle.domain.sharing import resolve_weights, split_cents
@@ -99,6 +102,17 @@ def test_elapsed_days(case: dict[str, Any]) -> None:
 @pytest.mark.parametrize("case", PERIODS["div_round"])
 def test_div_round(case: dict[str, Any]) -> None:
     assert div_round(case["numerator"], case["denominator"]) == case["result"]
+
+
+@pytest.mark.parametrize("case", PERIODS["scale"], ids=lambda c: f"{c['from']}-{c['to']}")
+def test_scale_amount(case: dict[str, Any]) -> None:
+    result = scale_amount(case["amount"], PeriodType(case["from"]), PeriodType(case["to"]))
+    assert result == case["result"]
+
+
+@pytest.mark.parametrize("case", PERIODS["spread_targets"], ids=lambda c: c["from"])
+def test_spread_targets(case: dict[str, Any]) -> None:
+    assert [p.value for p in spread_targets(PeriodType(case["from"]))] == case["to"]
 
 
 # ── sharing ──────────────────────────────────────────────────────────────────────────────
@@ -213,6 +227,21 @@ def test_balances_joint_account() -> None:
 @pytest.mark.parametrize("case", BALANCE["suggestions"])
 def test_suggest_settlements(case: dict[str, Any]) -> None:
     assert [s.__dict__ for s in suggest_settlements(case["balance"])] == case["expected"]
+
+
+# ── solde des comptes ────────────────────────────────────────────────────────────────
+ACCOUNT_BALANCE = load("account_balance.json")
+
+
+@pytest.mark.parametrize("case", ACCOUNT_BALANCE["cases"], ids=lambda c: c["name"])
+def test_account_balance(case: dict[str, Any]) -> None:
+    movements = [
+        Movement(dd(m["date"]), Direction(m["direction"]), m["amount"]) for m in case["movements"]
+    ]
+    result = account_balance(
+        d(case["balance_date"]), case["balance_amount"], movements, dd(case["today"])
+    )
+    assert result == case["expected"]
 
 
 # ── échéances à venir ────────────────────────────────────────────────────────────────

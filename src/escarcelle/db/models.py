@@ -60,6 +60,10 @@ class Account(Synced, Base):
     owner_id: Mapped[str | None] = mapped_column(ForeignKey("person.id"))  # None = joint
     iban_hint: Mapped[str | None] = mapped_column(String(16))
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Dernier recalage « Ajuster au solde de la banque » : solde donné par la banque à cette
+    # date (centimes signés). Nuls = solde non suivi.
+    balance_date: Mapped[date | None] = mapped_column(Date)
+    balance_amount: Mapped[int | None] = mapped_column(Integer)
 
 
 class BudgetLine(Synced, Base):

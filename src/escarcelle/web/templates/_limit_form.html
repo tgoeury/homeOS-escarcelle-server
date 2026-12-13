@@ -15,5 +15,6 @@
     <label class="field"><span class="small muted">{{ t("web.custom_from") }}</span><input class="input" type="date" name="starts_on" value="{{ row.starts_on if row and row.starts_on else '' }}"></label>
     <label class="field"><span class="small muted">{{ t("web.custom_to") }}</span><input class="input" type="date" name="ends_on" value="{{ row.ends_on if row and row.ends_on else '' }}"></label>
     <button class="btn btn-primary" type="submit">{{ t("web.save") }}</button>
+    <button class="btn btn-ghost" type="submit" name="spread" value="1" title="{{ t('web.spread_limit_help') }}">{{ t("web.spread_limit") }}</button>
   </div>
 </form>

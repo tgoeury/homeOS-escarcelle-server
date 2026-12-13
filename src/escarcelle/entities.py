@@ -70,13 +70,22 @@ class EntitySpec:
     model: type[Synced]
     schema: type[Data]
     readonly: tuple[str, ...] = ()  # champs calculés par le serveur, renvoyés dans meta
+    # Champs conservés quand une écriture ne les mentionne pas (téléphone d'une version
+    # antérieure à leur ajout) ; une valeur nulle explicite les efface.
+    keep_if_absent: tuple[str, ...] = ()
 
 
 # Ordre = ordre d'application d'un lot de synchro (les références d'abord).
 ENTITIES: tuple[EntitySpec, ...] = (
     EntitySpec("household", "household", Household, HouseholdData),
     EntitySpec("person", "persons", Person, PersonData),
-    EntitySpec("account", "accounts", Account, AccountData),
+    EntitySpec(
+        "account",
+        "accounts",
+        Account,
+        AccountData,
+        keep_if_absent=("balance_date", "balance_amount"),
+    ),
     EntitySpec("budget_line", "budget-lines", BudgetLine, BudgetLineData),
     EntitySpec("budget_limit", "budget-limits", BudgetLimit, BudgetLimitData),
     EntitySpec("goal", "goals", Goal, GoalData),
@@ -200,11 +209,16 @@ def apply(
         existing = payment_in_window(session, data.recurring_id, data.day, exclude_id=obj_id)
         if existing is not None:
             raise DuplicatePayment(existing)
+    keep = (
+        {f for f in spec.keep_if_absent if f not in data.model_fields_set}
+        if not creating
+        else set()
+    )
     if obj is None:
         obj = spec.model()
         obj.id = obj_id
         session.add(obj)
-    values = data.model_dump(exclude={"allocations", "shares"})
+    values = data.model_dump(exclude={"allocations", "shares", *keep})
     for field, value in values.items():
         setattr(obj, field, value.value if hasattr(value, "value") else value)
     if isinstance(obj, Operation) and isinstance(data, OperationData):

@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -318,3 +318,279 @@ def test_budgets_lists_every_sub_line(client: TestClient, seeded: dict[str, Any]
     page = client.get("/budgets").text
     for key in ("vet", "pet_food"):
         assert f"/budgets/ligne/{seeded['lines'][key]}" in page, key
+
+
+# ── Solde des comptes par recalage ───────────────────────────────────────────────────────
+def account(client: TestClient, auth: dict[str, str], name: str, **extra: Any) -> str:
+    r = client.post(f"{API}/accounts", json={"name": name, **extra}, headers=auth)
+    assert r.status_code in (200, 201), r.text
+    account_id: str = r.json()["id"]
+    return account_id
+
+
+def spend(client: TestClient, s: dict[str, Any], account_id: str, amount: int, day: date) -> None:
+    r = client.post(
+        f"{API}/operations",
+        json={
+            "date": day.isoformat(),
+            "direction": "out",
+            "kind": "expense",
+            "amount": amount,
+            "account_id": account_id,
+            "paid_by": s["a"],
+            "allocations": [{"budget_line_id": s["lines"]["groceries"], "amount": amount}],
+        },
+        headers=s["auth"],
+    )
+    assert r.status_code in (200, 201), r.text
+
+
+def accounts_card(html: str) -> str:
+    start = html.index('id="accounts-card"')
+    return html[start : html.index("</section>", start)]
+
+
+def test_home_accounts_card(client: TestClient, seeded: dict[str, Any]) -> None:
+    auth = seeded["auth"]
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    joint = account(client, auth, "Compte joint", balance_date=yesterday, balance_amount=100000)
+    perso = account(client, auth, "Compte perso")
+    spend(client, seeded, joint, 4250, date.today())
+    spend(client, seeded, perso, 999, date.today())
+    card = accounts_card(client.get("/").text)
+    assert "Compte joint" in card
+    assert "957,50" in card
+    assert "Compte perso" not in card
+
+
+def test_home_hides_archived_or_deleted_accounts(
+    client: TestClient, seeded: dict[str, Any]
+) -> None:
+    auth = seeded["auth"]
+    today = date.today().isoformat()
+    archived = account(
+        client, auth, "Ancien compte", archived=True, balance_date=today, balance_amount=100
+    )
+    deleted = account(client, auth, "Compte fermé", balance_date=today, balance_amount=100)
+    assert client.delete(f"{API}/accounts/{deleted}", headers=auth).status_code in (200, 204)
+    assert archived
+    card = accounts_card(client.get("/").text)
+    assert "Ancien compte" not in card
+    assert "Compte fermé" not in card
+    assert "Indiquer le solde de vos comptes" in card
+
+
+def test_home_balance_line_only_when_owed(client: TestClient, seeded: dict[str, Any]) -> None:
+    html = client.get("/").text
+    assert '/solder"' in html
+    form = re.search(
+        r'name="from_person" value="([^"]+)".*?name="to_person" value="([^"]+)".*?'
+        r'name="amount" value="(\d+)"',
+        html,
+        re.S,
+    )
+    assert form
+    client.post(
+        "/solder",
+        data={"from_person": form[1], "to_person": form[2], "amount": form[3]},
+    )
+    html = client.get("/").text
+    assert '/solder"' not in html
+    assert "Vous êtes quittes" not in html
+
+
+def account_data(client: TestClient, auth: dict[str, str], account_id: str) -> dict[str, Any]:
+    data: dict[str, Any] = client.get(f"{API}/accounts/{account_id}", headers=auth).json()["data"]
+    return data
+
+
+def test_account_balance_preview_and_save(client: TestClient, seeded: dict[str, Any]) -> None:
+    auth = seeded["auth"]
+    today = date.today()
+    acc = account(
+        client,
+        auth,
+        "Compte joint",
+        balance_date=(today - timedelta(days=3)).isoformat(),
+        balance_amount=100000,
+    )
+    spend(client, seeded, acc, 1240, today - timedelta(days=1))
+    url = f"/parametres/comptes/{acc}/solde"
+    assert client.get(url).status_code == 200
+    page = client.post(
+        url, data={"action": "preview", "date": today.isoformat(), "amount": "1 000,00"}
+    ).text
+    assert "987,60" in page
+    assert "+12,40" in page
+    r = client.post(
+        url,
+        data={"action": "save", "date": today.isoformat(), "amount": "1 000,00"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    data = account_data(client, auth, acc)
+    assert data["balance_date"] == today.isoformat()
+    assert data["balance_amount"] == 100000
+    assert data["name"] == "Compte joint"
+    settings_page = client.get("/parametres").text
+    assert f"/parametres/comptes/{acc}/solde" in settings_page
+    assert "1\u202f000,00" in settings_page or "1 000,00" in settings_page
+
+
+def test_account_balance_rejects_bad_input(client: TestClient, seeded: dict[str, Any]) -> None:
+    auth = seeded["auth"]
+    acc = account(client, auth, "Compte joint")
+    url = f"/parametres/comptes/{acc}/solde"
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    page = client.post(url, data={"action": "save", "date": tomorrow, "amount": "10"})
+    assert page.status_code == 200
+    assert "toast-error" in page.text
+    page = client.post(
+        url, data={"action": "save", "date": date.today().isoformat(), "amount": "abc"}
+    )
+    assert "toast-error" in page.text
+    data = account_data(client, auth, acc)
+    assert data["balance_date"] is None
+    assert data["balance_amount"] is None
+
+
+def test_account_balance_preview_before_calibration(
+    client: TestClient, seeded: dict[str, Any]
+) -> None:
+    auth = seeded["auth"]
+    today = date.today()
+    acc = account(
+        client,
+        auth,
+        "Compte joint",
+        balance_date=(today - timedelta(days=1)).isoformat(),
+        balance_amount=100000,
+    )
+    url = f"/parametres/comptes/{acc}/solde"
+    earlier = (today - timedelta(days=5)).isoformat()
+    page = client.post(url, data={"action": "preview", "date": earlier, "amount": "500"}).text
+    assert "Escarcelle calculait" not in page
+    client.post(url, data={"action": "save", "date": earlier, "amount": "500"})
+    data = account_data(client, auth, acc)
+    assert data["balance_date"] == earlier
+    assert data["balance_amount"] == 50000
+
+
+def test_account_balance_clear(client: TestClient, seeded: dict[str, Any]) -> None:
+    auth = seeded["auth"]
+    acc = account(
+        client, auth, "Compte joint", balance_date=date.today().isoformat(), balance_amount=1
+    )
+    client.post(f"/parametres/comptes/{acc}/solde", data={"action": "clear"})
+    data = account_data(client, auth, acc)
+    assert data["balance_date"] is None
+    assert data["balance_amount"] is None
+
+
+def test_account_form_keeps_calibration(client: TestClient, seeded: dict[str, Any]) -> None:
+    auth = seeded["auth"]
+    today = date.today().isoformat()
+    acc = account(client, auth, "Compte joint", balance_date=today, balance_amount=4200)
+    client.post("/parametres/comptes", data={"id": acc, "name": "Compte commun"})
+    data = account_data(client, auth, acc)
+    assert data["name"] == "Compte commun"
+    assert data["balance_date"] == today
+    assert data["balance_amount"] == 4200
+
+
+# ── « Appliquer aux autres périodes » et total des budgets ───────────────────────────────
+def limits_of(client: TestClient, auth: dict[str, str], line_id: str) -> list[dict[str, Any]]:
+    return [
+        x["data"]
+        for x in client.get(f"{API}/budget-limits", headers=auth).json()
+        if x["data"]["budget_line_id"] == line_id
+    ]
+
+
+def test_limit_spread_to_other_periods(client: TestClient, seeded: dict[str, Any]) -> None:
+    auth, food, a = seeded["auth"], seeded["lines"]["food"], seeded["a"]
+    client.post(
+        "/limites",
+        data={"line_id": food, "period": "month", "amount": "100", "person": a},
+    )
+    monthly = next(
+        x
+        for x in client.get(f"{API}/budget-limits", headers=auth).json()
+        if x["data"]["budget_line_id"] == food and x["data"]["person_id"] is None
+    )
+    client.post(
+        "/limites",
+        data={
+            "id": monthly["id"],
+            "line_id": food,
+            "period": "month",
+            "amount": "500",
+            "spread": "1",
+        },
+    )
+    household = {
+        x["period"]: x["amount"] for x in limits_of(client, auth, food) if x["person_id"] is None
+    }
+    assert household == {"month": 50000, "quarter": 150000, "year": 600000}
+    # La limite d'une personne n'est pas touchée.
+    mine = [
+        (x["period"], x["amount"]) for x in limits_of(client, auth, food) if x["person_id"] == a
+    ]
+    assert mine == [("month", 10000)]
+    # Repartir de l'année remplace les montants existants, sans doublon.
+    yearly = next(
+        x
+        for x in client.get(f"{API}/budget-limits", headers=auth).json()
+        if x["data"]["budget_line_id"] == food and x["data"]["period"] == "year"
+    )
+    client.post(
+        "/limites",
+        data={
+            "id": yearly["id"],
+            "line_id": food,
+            "period": "year",
+            "amount": "1 000",
+            "spread": "1",
+        },
+    )
+    rows = [x for x in limits_of(client, auth, food) if x["person_id"] is None]
+    assert sorted((x["period"], x["amount"]) for x in rows) == [
+        ("month", 8333),
+        ("quarter", 25000),
+        ("year", 100000),
+    ]
+
+
+def test_limit_spread_ignores_custom(client: TestClient, seeded: dict[str, Any]) -> None:
+    auth, energy = seeded["auth"], seeded["lines"]["energy"]
+    client.post(
+        "/limites",
+        data={
+            "line_id": energy,
+            "period": "custom",
+            "amount": "300",
+            "spread": "1",
+            "starts_on": "2026-07-01",
+            "ends_on": "2026-07-31",
+        },
+    )
+    assert [x["period"] for x in limits_of(client, auth, energy)] == ["custom"]
+
+
+def test_budgets_total_row(client: TestClient, seeded: dict[str, Any]) -> None:
+    auth, ids = seeded["auth"], seeded["lines"]
+    # Énergie (ligne parente) : 100 € ; restaurants (sous-ligne d'alimentation, qui a déjà
+    # sa limite) : 50 €, non ajoutés au total pour ne pas compter l'alimentation deux fois.
+    for line, cents in (("energy", 10000), ("restaurants", 5000)):
+        client.post(
+            f"{API}/budget-limits",
+            json={"budget_line_id": ids[line], "period": "month", "amount": cents},
+            headers=auth,
+        )
+    html = client.get("/budgets").text
+    foot = html[html.index("<tfoot>") : html.index("</tfoot>")]
+    # Consommé : 42,50 + 19,90 (courses, sous-ligne d'alimentation, comptées une fois).
+    assert "62" in foot
+    # Limites : alimentation 500 + énergie 100.
+    assert "600" in foot
+    assert "650" not in foot

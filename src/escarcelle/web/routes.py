@@ -70,7 +70,11 @@ def monthly_envelope(
 
 
 @router.get("/", response_class=HTMLResponse, name="home")
-def home(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
+def home(
+    request: Request,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> HTMLResponse:
     from datetime import date
 
     today = date.today()
@@ -78,8 +82,8 @@ def home(request: Request, session: Session = Depends(get_session)) -> HTMLRespo
     month = window_for(PeriodType.MONTH, today)
     statuses = calc.budget_status(session, today, today)
     consumption = calc.consumption_report(session, month.start, month.end)
-    insights = calc.insights(session, PeriodType.MONTH, today)
     balance = calc.balance_report(session)
+    accounts = calc.accounts_report(session, datetime.now(settings.tz).date())
     recent = session.scalars(
         select(Operation)
         .where(Operation.deleted_at.is_(None))
@@ -111,7 +115,7 @@ def home(request: Request, session: Session = Depends(get_session)) -> HTMLRespo
         month=month,
         days_left=(month.end - today).days,
         today=today,
-        by_person=insights["by_person"],
+        accounts=accounts,
         balance=balance,
         watch=watch,
         recent=recent,

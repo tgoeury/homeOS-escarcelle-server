@@ -93,3 +93,22 @@ def div_round(numerator: int, denominator: int) -> int:
     sign = -1 if (numerator < 0) != (denominator < 0) else 1
     n, d = abs(numerator), abs(denominator)
     return sign * ((2 * n + d) // (2 * d))
+
+
+# Nombre de périodes par an : base des conversions d'une limite d'une période à l'autre.
+PER_YEAR = {PeriodType.WEEK: 52, PeriodType.MONTH: 12, PeriodType.QUARTER: 4, PeriodType.YEAR: 1}
+
+
+def scale_amount(amount: int, source: PeriodType, target: PeriodType) -> int:
+    """Montant d'une limite ramené d'une période à une autre, via l'année, arrondi au centime
+    (ex. 500 €/mois → 1 500 €/trimestre, 6 000 €/an). Période personnalisée exclue."""
+    return div_round(amount * PER_YEAR[source], PER_YEAR[target])
+
+
+def spread_targets(source: PeriodType) -> list[PeriodType]:
+    """Périodes remplies par « Appliquer aux autres périodes » : mois, trimestre et année, sauf
+    la période d'origine. La semaine n'est jamais remplie (alertes chaque semaine, conversion
+    non ronde) ; une période personnalisée n'a pas de durée fixe et ne remplit rien."""
+    if source is PeriodType.CUSTOM:
+        return []
+    return [p for p in (PeriodType.MONTH, PeriodType.QUARTER, PeriodType.YEAR) if p is not source]

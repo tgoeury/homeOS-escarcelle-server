@@ -48,7 +48,7 @@
       <input class="input grow" name="name" placeholder="{{ t('web.add_person') }}" required><button class="btn btn-secondary">{{ icon('ph-plus') }}</button>
     </form>
   </div>
-  <div class="card">
+  <div class="card" id="accounts">
     <div class="kicker">{{ t("web.accounts") }}</div>
     {% for a in lookups.accounts %}
       <form method="post" action="{{ url_for('account_save') }}" class="field-row">
@@ -60,6 +60,10 @@
         <label class="check"><input type="checkbox" name="archived" {{ 'checked' if a.archived }}> {{ t("web.archived") }}</label>
         <button class="btn btn-ghost">{{ t("web.save") }}</button>
       </form>
+      <div class="row-between muted small">
+        <span>{% if balances.get(a.id) is not none %}{{ money(balances[a.id]) }} · {{ t("web.calibrated_on", date=a.balance_date.strftime("%d/%m")) }}{% endif %}</span>
+        <a href="{{ url_for('account_balance', account_id=a.id) }}">{{ t("web.adjust_balance") }}</a>
+      </div>
     {% endfor %}
     <form method="post" action="{{ url_for('account_save') }}" class="field-row">
       <input class="input grow" name="name" placeholder="{{ t('web.add_account') }}" required>

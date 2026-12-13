@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "description": "Solde d'un compte depuis son dernier recalage (domain.accounts.account_balance). Les mouvements sont ceux du compte, non supprimés : le filtrage est fait par l'appelant.",
+  "cases": [
+    {"name": "no_calibration", "balance_date": null, "balance_amount": 103890, "today": "2026-12-13", "movements": [], "expected": null},
+    {"name": "amount_null", "balance_date": "2026-12-08", "balance_amount": null, "today": "2026-12-13", "movements": [], "expected": null},
+    {"name": "empty", "balance_date": "2026-12-08", "balance_amount": 103890, "today": "2026-12-13", "movements": [], "expected": 103890},
+    {"name": "before_and_same_day", "balance_date": "2026-12-08", "balance_amount": 103890, "today": "2026-12-13", "movements": [
+      {"date": "2026-12-07", "direction": "out", "amount": 500},
+      {"date": "2026-12-08", "direction": "out", "amount": 500}
+    ], "expected": 103890},
+    {"name": "after", "balance_date": "2026-12-08", "balance_amount": 103890, "today": "2026-12-13", "movements": [
+      {"date": "2026-12-09", "direction": "out", "amount": 4250},
+      {"date": "2026-12-10", "direction": "in", "amount": 150000}
+    ], "expected": 249640},
+    {"name": "today_included", "balance_date": "2026-12-08", "balance_amount": 103890, "today": "2026-12-13", "movements": [
+      {"date": "2026-12-13", "direction": "out", "amount": 1000}
+    ], "expected": 102890},
+    {"name": "future_excluded", "balance_date": "2026-12-08", "balance_amount": 103890, "today": "2026-12-13", "movements": [
+      {"date": "2026-12-14", "direction": "out", "amount": 1000}
+    ], "expected": 103890},
+    {"name": "overdraft", "balance_date": "2026-12-08", "balance_amount": -2000, "today": "2026-12-13", "movements": [
+      {"date": "2026-12-09", "direction": "out", "amount": 3000}
+    ], "expected": -5000}
+  ]
+}

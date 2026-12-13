@@ -25,6 +25,7 @@ Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 Icon = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,40}$")]
 Cents = Annotated[int, Field(ge=0, le=10**12)]
 PositiveCents = Annotated[int, Field(gt=0, le=10**12)]
+SignedCents = Annotated[int, Field(ge=-(10**12), le=10**12)]
 Weight = Annotated[int, Field(ge=0, le=10_000)]
 
 
@@ -60,6 +61,8 @@ class AccountData(Data):
     owner_id: Id | None = None
     iban_hint: Annotated[str, StringConstraints(max_length=16)] | None = None
     archived: bool = False
+    balance_date: date | None = None
+    balance_amount: SignedCents | None = None
 
 
 class BudgetLineData(Data):

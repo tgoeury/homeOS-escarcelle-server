@@ -39,6 +39,14 @@
     </tr>
   {% endfor %}
   </tbody>
+  <tfoot>
+    <tr class="total">
+      <th>{{ t("web.total") }}</th>
+      <th class="num">{{ money(totals.consumed, False) }}</th>
+      <th class="num">{{ money(totals.limit, False) if totals.limit else "—" }}</th>
+      <th></th>
+    </tr>
+  </tfoot>
 </table>
 <p class="muted small">{{ t("web.budgets_hint") }}</p>
 {% endblock %}
