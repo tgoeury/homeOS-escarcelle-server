@@ -78,7 +78,7 @@ class EntitySpec:
 # Ordre = ordre d'application d'un lot de synchro (les références d'abord).
 ENTITIES: tuple[EntitySpec, ...] = (
     EntitySpec("household", "household", Household, HouseholdData),
-    EntitySpec("person", "persons", Person, PersonData),
+    EntitySpec("person", "persons", Person, PersonData, keep_if_absent=("homeos_profile_id",)),
     EntitySpec(
         "account",
         "accounts",
@@ -154,6 +154,18 @@ def check_references(session: Session, spec: EntitySpec, obj_id: str, data: Data
         )
         if has_children:
             raise DomainError("une ligne qui a des sous-lignes ne peut pas devenir sous-ligne")
+    elif isinstance(data, PersonData) and data.homeos_profile_id is not None:
+        other = session.scalar(
+            select(Person).where(
+                Person.homeos_profile_id == data.homeos_profile_id,
+                Person.deleted_at.is_(None),
+                Person.id != obj_id,
+            )
+        )
+        if other is not None:
+            raise DomainError(
+                f"profil homeOS « {data.homeos_profile_id} » déjà lié à « {other.name} »"
+            )
     elif isinstance(data, BudgetLimitData):
         line = _need(session, BudgetLine, data.budget_line_id, "ligne de budget")
         if line is not None and line.kind != "expense":

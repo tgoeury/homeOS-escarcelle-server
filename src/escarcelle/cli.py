@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 
 from escarcelle import __version__
-from escarcelle.config import Settings
+from escarcelle.config import load_settings
+from escarcelle.homeos_config import ConfigError
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,7 +26,13 @@ def main(argv: list[str] | None = None) -> int:
     restore.add_argument("archive", type=Path)
     args = parser.parse_args(argv)
 
-    settings = Settings()
+    try:
+        settings = load_settings()
+    except ConfigError as exc:
+        # Message clair (chemin de la clé) plutôt qu'une trace Python : le portail le
+        # montre tel quel dans les journaux du service.
+        print(f"Escarcelle ne démarre pas : {exc}", file=sys.stderr)
+        return 2
     logging.basicConfig(
         level=settings.log_level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )

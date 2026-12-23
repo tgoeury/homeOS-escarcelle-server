@@ -24,9 +24,31 @@ avec l'utilisateur `1000` : le dossier monté doit lui être accessible en écri
 Puis ouvrir `http://192.168.1.19:8100`, **Appairer un téléphone**, et scanner le QR code
 depuis l'app (ou saisir l'adresse et le code à 6 chiffres).
 
+Dans **homeOS**, Escarcelle s'installe depuis le store du portail (fiche
+`portal/app/catalog/escarcelle.yml`) : le deployer pose le compose (port 8100, adresse
+publique, MQTT, `HOMEOS_PORTAL_URL`), `config/config.yml` et `data/`. Reprise d'une
+ancienne installation : fournir le contenu de l'ancien `escarcelle_data/` à l'assistant ;
+les migrations s'appliquent au démarrage.
+
 ## Configuration
 
-Variables d'environnement (les réglages métier se font dans le dashboard) :
+Les réglages métier se font dans le dashboard. Les réglages d'installation se lisent, par
+ordre de priorité : variables d'environnement `ESCARCELLE_*`, puis **`config.yml`**
+(`HOMEOS_CONFIG_FILE`, sinon `/app/config/config.yml`, monté en lecture seule par homeOS et
+éditable depuis le portail), puis les défauts.
+
+- `config.yml` n'accepte que les clés de [config.example.yml](config.example.yml)
+  (`timezone`, `log_level`, `backup_*`, `dashboard_pin`, `apk_mirror_enabled`,
+  `apk_check_hours`, `github_token`) : mêmes noms que les variables, sans le préfixe. Les
+  réglages de déploiement (dossier, port, adresse publique, MQTT) restent dans
+  l'environnement.
+- Fichier absent : défauts + avertissement au démarrage. Clé inconnue, faute de type ou
+  YAML invalide : le serveur refuse de démarrer avec un message qui nomme la clé
+  (`backup_hour : « abc » : …`), sans trace Python.
+- La fiche du catalogue reprend `config.example.yml` (`config_default`) et ses clés
+  (`config_schema`) : `tests/test_homeos.py` vérifie qu'ils concordent.
+
+Variables d'environnement :
 
 | Variable | Défaut | Rôle |
 |---|---|---|
@@ -41,6 +63,25 @@ Variables d'environnement (les réglages métier se font dans le dashboard) :
 | `ESCARCELLE_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, `error` |
 | `ESCARCELLE_DASHBOARD_PIN` | vide | code exigé pour ouvrir le dashboard (une fois par navigateur) ; vide = ouvert sur le réseau local |
 | `ESCARCELLE_REQUIRE_TOKEN` | `true` | `false` **uniquement** en développement |
+| `ESCARCELLE_MQTT_HOST`, `ESCARCELLE_MQTT_PORT` | vide, `1883` | annonce au portail homeOS (registre MQTT) ; vide = pas d'annonce |
+| `HOMEOS_PORTAL_URL` | vide | portail homeOS : profils du foyer (voir ci-dessous) ; vide = sans profils |
+
+## Profils homeOS
+
+Avec `HOMEOS_PORTAL_URL` (posé par homeOS), Escarcelle adopte les profils du portail
+(ADR-055 du dépôt `docs/`), via `src/escarcelle/homeos_profiles.py` — copie **telle quelle**
+de `portal/sdk/` (comme `homeos_config.py` et `homeos_announce.py` : ne pas les modifier ici,
+ruff et mypy les ignorent) :
+
+- **Paramètres › Personnes** : « Lier à un profil homeOS » (liste du portail) ou « Créer le
+  profil homeOS » (au nom de la personne, `created_by = escarcelle`). Le lien
+  (`person.homeos_profile_id`) est synchronisé avec les téléphones ; un profil ne se lie qu'à
+  une personne vivante (refus clair sinon, y compris dans la synchro).
+- **Thème** : le sélecteur de profil du portail est chargé dans chaque page ; si ce navigateur
+  n'a pas choisi de thème, celui du profil courant s'applique (`homeos` → homeOS, `clair` →
+  clair, `sombre` → sombre).
+- **Appli Android** : `GET /health` et la réponse d'appairage donnent `homeos_portal_url`.
+- Portail injoignable : rien ne bloque (pas de profil, pas de liste ; réessai après une minute).
 
 ## Ligne de commande
 
@@ -89,7 +130,7 @@ aussi : toute modification d'un calcul passe par ces fichiers (voir leur README)
 
 Le thème **homeOS** du dashboard s'appuie sur la charte graphique commune des services homeOS,
 dont `src/escarcelle/web/static/homeos/` est une **copie** posée par
-`SmartHome/[prod] homeos_theme/sync.py` (verrou : `homeos-theme.lock.json`). Ne pas la modifier
+`homeOS/prod/homeos_theme/sync.py` (verrou : `homeos-theme.lock.json`). Ne pas la modifier
 ici — `tests/test_homeos_theme.py` le refuse : modifier la charte, puis lancer son `sync.py`.
 L'habillage propre à Escarcelle est dans `static/theme-homeos.css`.
 

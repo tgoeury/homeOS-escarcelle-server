@@ -13,10 +13,12 @@ from sqlalchemy import (
     Boolean,
     Date,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
 )
+from sqlalchemy import text as sql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from escarcelle.db.base import Base, Synced, UTCDateTime, utcnow
@@ -46,10 +48,22 @@ class Household(Synced, Base):
 
 class Person(Synced, Base):
     __tablename__ = "person"
+    # Un profil homeOS ne se lie qu'à une personne vivante (ADR-055) : les personnes
+    # supprimées (suppression logique) libèrent le leur.
+    __table_args__ = (
+        Index(
+            "uq_person_homeos_profile",
+            "homeos_profile_id",
+            unique=True,
+            sqlite_where=sql("homeos_profile_id IS NOT NULL AND deleted_at IS NULL"),
+        ),
+    )
     name: Mapped[str] = mapped_column(String(80))
     color: Mapped[str | None] = mapped_column(String(16))
     position: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Profil homeOS (portail) de cette personne, ex. "thomas" ; nul = non lié.
+    homeos_profile_id: Mapped[str | None] = mapped_column(String(32))
 
 
 class Account(Synced, Base):

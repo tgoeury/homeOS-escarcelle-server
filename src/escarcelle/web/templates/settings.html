@@ -42,7 +42,23 @@
         <label class="check"><input type="checkbox" name="active" {{ 'checked' if p.active }}> {{ t("web.active") }}</label>
         <button class="btn btn-ghost">{{ t("web.save") }}</button>
       </form>
+      {% if homeos_enabled %}
+      {# Profil homeOS du portail (ADR-055) : lier, délier (« aucun »), ou le créer. #}
+      {% set known = homeos_profiles | map(attribute='id') | list %}
+      <form method="post" action="{{ url_for('person_profile_link', person_id=p.id) }}" class="field-row">
+        <label class="field grow"><span>{{ t("web.homeos_profile") }}</span>
+          <select class="input" name="profile_id">
+            <option value="">{{ t("web.homeos_profile_none") }}</option>
+            {% for hp in homeos_profiles %}<option value="{{ hp.id }}" {{ 'selected' if p.homeos_profile_id == hp.id }}>{{ hp.pseudo }}</option>{% endfor %}
+            {% if p.homeos_profile_id and p.homeos_profile_id not in known %}<option value="{{ p.homeos_profile_id }}" selected>{{ p.homeos_profile_id }}</option>{% endif %}
+          </select>
+        </label>
+        <button class="btn btn-ghost">{{ t("web.homeos_profile_link") }}</button>
+        {% if not p.homeos_profile_id %}<button class="btn btn-ghost" formaction="{{ url_for('person_profile_create', person_id=p.id) }}">{{ t("web.homeos_profile_create") }}</button>{% endif %}
+      </form>
+      {% endif %}
     {% endfor %}
+    {% if homeos_enabled %}<p class="muted small">{{ t("web.homeos_profile_help") }}</p>{% endif %}
     <form method="post" action="{{ url_for('person_save') }}" class="field-row">
       <input type="hidden" name="active" value="on">
       <input class="input grow" name="name" placeholder="{{ t('web.add_person') }}" required><button class="btn btn-secondary">{{ icon('ph-plus') }}</button>

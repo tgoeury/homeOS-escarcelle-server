@@ -7,10 +7,19 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from escarcelle import profiles
 from escarcelle.app import create_app
 from escarcelle.config import Settings
 from escarcelle.db.session import Database
 from escarcelle.services.pairing import create_code
+
+
+@pytest.fixture(autouse=True)
+def homeos_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pas de config.yml ni de portail homeOS, sauf si le test les pose lui-même."""
+    monkeypatch.setenv("HOMEOS_CONFIG_FILE", str(tmp_path / "config" / "config.yml"))
+    monkeypatch.delenv("HOMEOS_PORTAL_URL", raising=False)
+    profiles.clear_cache()
 
 
 @pytest.fixture

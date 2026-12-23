@@ -7,7 +7,7 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from escarcelle import API_VERSION, __version__
+from escarcelle import API_VERSION, __version__, profiles
 from escarcelle.api.deps import (
     Caller,
     get_caller,
@@ -44,6 +44,8 @@ def health(
         "revision": current_revision(session),
         "server_time": iso(utcnow()),
         "public_url": public_url(request, session, settings),
+        # Portail homeOS (HOMEOS_PORTAL_URL) : l'app y lit les profils (ADR-055). Nul hors homeOS.
+        "homeos_portal_url": profiles.portal_url(),
     }
 
 
@@ -78,6 +80,7 @@ def claim(
         "device_id": device.id,
         "api_version": API_VERSION,
         "public_url": url,
+        "homeos_portal_url": profiles.portal_url(),
         "household": household,
         "persons": persons,
     }

@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from escarcelle import __version__
+from escarcelle import __version__, profiles
 from escarcelle.config import Settings
 from escarcelle.db.base import Synced
 from escarcelle.db.models import Account, BudgetLine, Person
@@ -153,6 +153,9 @@ def render(
             "version": __version__,
             "asset_version": ASSET_VERSION,
             "has_route": lambda name: _has_route(request, name),
+            # Profils homeOS (ADR-055) : sélecteur du portail, thème par défaut du profil.
+            "homeos_picker": Markup(profiles.picker_tag()),
+            "profile_theme": profiles.default_theme(request),
             "flash": request.query_params.get("ok"),
             "error": ctx.pop("error", None) or request.query_params.get("err"),
             **ctx,

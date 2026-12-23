@@ -1,0 +1,34 @@
+# Escarcelle — réglages d'installation (config.yml)
+#
+# Posé par le portail homeOS dans services/escarcelle/config/ et monté en lecture
+# seule sur /app/config/ ; éditable depuis le portail (Installés › Escarcelle).
+# Toutes les clés sont facultatives : une clé absente garde sa valeur par défaut.
+# Une variable d'environnement ESCARCELLE_* du même nom prime sur ce fichier.
+#
+# Les réglages de déploiement (adresse publique, port, broker MQTT, portail) viennent
+# du compose posé par le portail, et les réglages métier (devise, partage, seuils…)
+# se règlent dans le dashboard : ni les uns ni les autres ne vont ici.
+
+# Fuseau horaire du foyer : heure des sauvegardes, heures affichées dans le dashboard.
+timezone: Europe/Paris
+
+# Niveau de détail des journaux : debug, info, warning ou error.
+log_level: info
+
+# Sauvegarde quotidienne de la base et des pièces jointes (dans data/backups/).
+backup_enabled: true
+# Heure de la sauvegarde (0 à 23, heure du fuseau ci-dessus).
+backup_hour: 3
+# Nombre de sauvegardes quotidiennes, puis hebdomadaires, conservées.
+backup_keep_daily: 14
+backup_keep_weekly: 8
+
+# Code PIN facultatif du dashboard ; vide = dashboard ouvert sur le réseau local.
+dashboard_pin: ""
+
+# Copie de la dernière appli Android publiée sur GitHub, servie aux téléphones.
+apk_mirror_enabled: true
+# Intervalle entre deux vérifications d'une nouvelle version (heures).
+apk_check_hours: 6
+# Jeton GitHub facultatif (sans jeton : 60 requêtes par heure, bien assez).
+github_token: ""

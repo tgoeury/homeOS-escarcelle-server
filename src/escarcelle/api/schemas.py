@@ -23,6 +23,8 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 Icon = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,40}$")]
+# Identifiant d'un profil homeOS (portail), ex. "thomas".
+ProfileId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")]
 Cents = Annotated[int, Field(ge=0, le=10**12)]
 PositiveCents = Annotated[int, Field(gt=0, le=10**12)]
 SignedCents = Annotated[int, Field(ge=-(10**12), le=10**12)]
@@ -52,6 +54,8 @@ class PersonData(Data):
     color: Color | None = None
     position: int = 0
     active: bool = True
+    # Profil homeOS lié (ADR-055) ; un profil ne se lie qu'à une personne.
+    homeos_profile_id: ProfileId | None = None
 
 
 class AccountData(Data):

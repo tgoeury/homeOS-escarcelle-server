@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from escarcelle import profiles
 from escarcelle.agents.service import create_key
 from escarcelle.api.deps import get_session, get_settings
 from escarcelle.api.routes import reports
@@ -343,6 +344,8 @@ def settings_page(
         lookups=lookups,
         balances={a.id: calc.balance_at(session, a, today) for a in lookups.accounts},
         pin_enabled=bool(settings.dashboard_pin),
+        homeos_enabled=profiles.enabled(),
+        homeos_profiles=profiles.list_all(),
     )
 
 
@@ -396,6 +399,60 @@ async def person_save(request: Request, session: Session = Depends(get_session))
                 "position": current.position if current else len(Lookups(session).persons),
             },
         )
+    except ValueError as exc:
+        return redirect(request, "settings", err=str(exc))
+    return redirect(request, "settings", ok="saved")
+
+
+def _link_profile(session: Session, person: Person, profile_id: str | None) -> None:
+    """Lie (ou délie, None) une personne à un profil homeOS ; ValueError si refusé."""
+    write(
+        session,
+        "person",
+        person,
+        person.id,
+        {
+            "name": person.name,
+            "color": person.color,
+            "active": person.active,
+            "position": person.position,
+            "homeos_profile_id": profile_id,
+        },
+    )
+
+
+def _live_person(session: Session, person_id: str) -> Person:
+    person = session.get(Person, person_id)
+    if person is None or person.deleted_at is not None:
+        raise HTTPException(404)
+    return person
+
+
+@router.post("/parametres/personnes/{person_id}/profil", name="person_profile_link")
+async def person_profile_link(
+    request: Request, person_id: str, session: Session = Depends(get_session)
+) -> Response:
+    """« Lier à un profil homeOS » (ADR-055) ; profil vide = délier."""
+    person = _live_person(session, person_id)
+    form = await _form(request)
+    try:
+        _link_profile(session, person, none_if_empty((form.get("profile_id") or "").strip()))
+    except ValueError as exc:
+        return redirect(request, "settings", err=str(exc))
+    return redirect(request, "settings", ok="saved")
+
+
+@router.post("/parametres/personnes/{person_id}/profil/creer", name="person_profile_create")
+def person_profile_create(
+    request: Request, person_id: str, session: Session = Depends(get_session)
+) -> Response:
+    """« Créer le profil homeOS » au nom de la personne, puis l'y lier."""
+    person = _live_person(session, person_id)
+    created = profiles.create(person.name)
+    if created is None:
+        return redirect(request, "settings", err="homeos_profile_create")
+    try:
+        _link_profile(session, person, created["id"])
     except ValueError as exc:
         return redirect(request, "settings", err=str(exc))
     return redirect(request, "settings", ok="saved")

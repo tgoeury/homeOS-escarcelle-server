@@ -1,6 +1,6 @@
 """Thème homeOS : la copie de la charte graphique homeOS est intacte et branchée.
 
-La charte de référence vit hors de ce dépôt (SmartHome/[prod] homeos_theme) ; son sync.py
+La charte de référence vit hors de ce dépôt (homeOS/prod/homeos_theme) ; son sync.py
 copie ses fichiers sous static/homeos/ et écrit homeos-theme.lock.json. Ces tests refusent
 une copie retouchée à la main et un jeton --hos-* utilisé ici mais absent de la charte
 (renommé ou supprimé lors d'une mise à jour).

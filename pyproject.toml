@@ -18,6 +18,7 @@ dependencies = [
     "pdfplumber>=0.11",
     "paho-mqtt>=2.0",  # annonce au portail homeOS (homeos_announce.py)
     "httpx>=0.27",  # copie de l'APK Android depuis GitHub Releases (jobs/apk_mirror.py)
+    "pyyaml>=6.0",  # config.yml posé par le portail homeOS (homeos_config.py)
 ]
 
 [project.scripts]
@@ -46,6 +47,8 @@ filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# SDK homeOS copiés tels quels depuis le portail : jamais retouchés ici.
+extend-exclude = ["src/escarcelle/homeos_config.py", "src/escarcelle/homeos_profiles.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
@@ -64,3 +67,8 @@ python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["src/escarcelle/db/migrations/versions/"]
+
+[[tool.mypy.overrides]]
+# SDK homeOS copiés tels quels depuis le portail (non annotés au sens strict).
+module = ["escarcelle.homeos_config", "escarcelle.homeos_profiles"]
+ignore_errors = true

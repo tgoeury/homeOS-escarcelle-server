@@ -1,4 +1,4 @@
-# homeos_announce v1
+# homeos_announce v2
 # ──────────────────────────────────────────────────────────────────────────────
 # Annonce d'un service homeOS au portail, via le registre MQTT.
 #
@@ -9,14 +9,18 @@
 #
 # Dépendances : stdlib + paho-mqtt (1.6 ou 2.x).
 #
-#   from homeos_announce import announce
+#   from homeos_announce import announce, publish_event
 #   announce("main_dashboard", "Main Dashboard", port=8050,
 #            description="Temps réel", category="dashboard", icon="gauge",
 #            order=10, version=APP_VERSION)
+#   publish_event("main_dashboard", "refresh", "error", "API météo injoignable")
 #
 # Protocole (détail dans portal/README.md) :
-#   homeos-registry/<id>/info   retenu  fiche JSON
-#   homeos-registry/<id>/state  retenu  online | stopped | offline (Last Will)
+#   homeos-registry/<id>/info    retenu  fiche JSON
+#   homeos-registry/<id>/state   retenu  online | stopped | offline (Last Will)
+#   homeos-events/<id>/<tâche>   retenu  résultat de la dernière exécution d'une
+#                                tâche : {service, task, state (ok | error),
+#                                message, at (ISO 8601 avec décalage), details}
 #
 # Variables d'environnement (priment sur les arguments) :
 #   HOMEOS_ANNOUNCE=0          désactive l'annonce (tests, dev)
@@ -45,8 +49,10 @@ from typing import Any
 
 import paho.mqtt.client as mqtt
 
-SDK_VERSION = "1"
+SDK_VERSION = "2"
 TOPIC_ROOT = "homeos-registry"
+EVENT_ROOT = "homeos-events"
+EVENT_STATES = ("ok", "error")
 KEEPALIVE = 30  # Last Will publié ~1,5 × KEEPALIVE après la perte du client
 
 log = logging.getLogger("homeos_announce")
@@ -114,6 +120,32 @@ class Announcer:
         """Modifie la fiche (ex. nouvelle version) et la republie."""
         self.info.update({k: v for k, v in fields.items() if v is not None})
         self._client.publish(self.topic_info, json.dumps(self.info), qos=1, retain=True)
+
+    def event(self, task: str, state: str, message: str = "", **details: Any) -> bool:
+        """Publie le résultat d'une tâche sur homeos-events/<id>/<tâche> (retenu, QoS 1).
+
+        Retenu : un abonné qui (re)démarre lit le dernier résultat ; il dédoublonne
+        par `at`. Ne lève jamais ; False si la tâche ou l'état est invalide, ou si
+        la publication échoue. Hors connexion, paho garde le message et l'envoie
+        à la reconnexion."""
+        if not _ID_RE.match(task or "") or state not in EVENT_STATES:
+            log.warning("Événement homeOS ignoré : tâche %r ou état %r invalide", task, state)
+            return False
+        payload = {
+            "service": self.service_id,
+            "task": task,
+            "state": state,
+            "message": message,
+            "at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "details": details,
+        }
+        try:
+            self._client.publish(f"{EVENT_ROOT}/{self.service_id}/{task}",
+                                 json.dumps(payload, ensure_ascii=False), qos=1, retain=True)
+        except Exception as exc:
+            log.warning("Événement homeOS %s/%s non publié : %s", self.service_id, task, exc)
+            return False
+        return True
 
     def stop(self) -> None:
         """Arrêt propre : publie "stopped" puis se déconnecte (sans Last Will)."""
@@ -229,6 +261,17 @@ def announce(
     if install_sigterm:
         _install_sigterm()
     return announcer
+
+
+def publish_event(service_id: str, task: str, state: str, message: str = "",
+                  **details: Any) -> bool:
+    """Publie un événement avec l'annonceur déjà démarré pour service_id (announce).
+    Sans annonceur (annonce désactivée ou impossible) : rien, False. Ne lève jamais."""
+    with _lock:
+        announcer = _announcers.get(service_id)
+    if announcer is None:
+        return False
+    return announcer.event(task, state, message, **details)
 
 
 def _install_sigterm() -> None:

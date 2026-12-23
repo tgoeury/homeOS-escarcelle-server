@@ -3,7 +3,7 @@
 
    Toutes les couleurs, polices, formes et décors viennent des jetons --hos-* de
    static/homeos/homeos-tokens.css, copie de la charte de référence
-   (SmartHome/[prod] homeos_theme) posée par son sync.py : une modification de la charte
+   (homeOS/prod/homeos_theme) posée par son sync.py : une modification de la charte
    se répercute ici sans toucher à ce fichier. Ce fichier ne fait que dire quel jeton
    habille quel composant d'Escarcelle ; n'y écrire aucune couleur en dur qui existe
    dans la charte. */
