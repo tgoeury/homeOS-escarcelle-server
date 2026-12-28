@@ -192,10 +192,6 @@
   color: var(--hos-red); background: rgba(255,42,109,0.07);
   border-color: rgba(255,42,109,0.35); border-left-color: var(--hos-red);
 }
-[data-theme="homeos"] .theme-switch button {
-  font-family: var(--hos-font-mono); font-size: 11px; letter-spacing: .5px; text-transform: uppercase;
-}
-[data-theme="homeos"] .theme-switch button[aria-pressed="true"] { text-shadow: var(--hos-glow-cyan); }
 
 /* ── Graphiques SVG ───────────────────────────────────────────────────────────────── */
 [data-theme="homeos"] .chart rect { rx: 0; }

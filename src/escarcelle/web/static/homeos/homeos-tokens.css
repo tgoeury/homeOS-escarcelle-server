@@ -8,6 +8,9 @@
 
    Toutes les variables sont préfixées --hos- : ce fichier se charge
    dans n'importe quelle page sans toucher à ses propres variables.
+   Les autres thèmes (Clair, Sombre et les cinq douillets) redéfinissent
+   ces mêmes jetons dans homeos-themes.css : `cyan` y désigne l'accent
+   principal et `yellow` l'accent secondaire, quelle que soit leur teinte.
    Polices embarquées (fonts/, licence OFL) : aucun CDN, le réseau
    local peut être coupé d'Internet.
    ============================================================ */
@@ -44,6 +47,16 @@
   --hos-red: #ff2a6d;
   --hos-green: #39ff14;
   --hos-orange: #ff6b35;
+  --hos-on-accent: #060810;
+
+  /* Couleurs de série (graphes) : froid, extérieur, puis teintes complémentaires */
+  --hos-blue: #00b4d8;
+  --hos-coral: #ff6b6b;
+  --hos-amber: #ffa94d;
+  --hos-pink: #ff8fab;
+  --hos-violet: #c77dff;
+  --hos-indigo: #7b9cff;
+  --hos-silver: #c8c8d8;
 
   /* Texte — mid : texte secondaire lisible (contraste AA sur bg0..bg2) ;
      dim : libellés, légendes, décor */
@@ -52,14 +65,30 @@
   --hos-text-dim: rgba(200,232,239,0.45);
   --hos-border: rgba(0,229,255,0.12);
 
-  /* Typographies — hud : titres, valeurs, boutons ; mono : libellés, données */
+  /* Surfaces particulières — bar, bar2 : bandeaux et menus ; veil : fond des fenêtres
+     modales ; field : champs de saisie ; track : rails de jauge et filets neutres */
+  --hos-bar: rgba(6,8,16,0.97);
+  --hos-bar2: rgba(10,13,21,0.95);
+  --hos-veil: rgba(6,8,16,0.90);
+  --hos-field: rgba(14,18,32,0.90);
+  --hos-track: rgba(255,255,255,0.06);
+
+  /* Typographies — hud : titres, valeurs, boutons ; mono : libellés, données ;
+     body : texte courant */
   --hos-font-mono: 'Share Tech Mono', 'Courier New', monospace;
   --hos-font-hud: 'Rajdhani', 'Arial Narrow', sans-serif;
+  --hos-font-body: 'Rajdhani', 'Arial Narrow', sans-serif;
 
   /* Formes — coins coupés (clip-path) : petit (boutons, champs), moyen, grand (cartes) */
   --hos-cut-sm: polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px));
   --hos-cut-md: polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
   --hos-cut-lg: polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
+
+  /* Arrondis et ombre — nuls ici (coins coupés), utilisés par les thèmes de homeos-themes.css */
+  --hos-radius-sm: 0px;
+  --hos-radius-md: 0px;
+  --hos-radius-lg: 0px;
+  --hos-shadow: none;
 
   /* Halos néon (text-shadow / box-shadow) */
   --hos-glow-cyan: 0 0 12px rgba(0,229,255,0.45);
@@ -73,9 +102,19 @@
   --hos-corner-br: radial-gradient(ellipse at bottom right,rgba(255,230,0,0.05) 0%,transparent 70%);
   --hos-scanlines: repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.14) 3px,rgba(0,0,0,0.14) 4px);
 
+  /* Décor des thèmes : image du fond de page, ornement en tête de carte, filet des bandeaux */
+  --hos-page: none;
+  --hos-card-deco: none;
+  --hos-bar-edge: none;
+
   /* Libellés HUD : capitales espacées */
   --hos-label-spacing: 3px;
   --hos-title-spacing: 4px;
+  --hos-tracking: 1;
+  --hos-case: uppercase;
+
+  /* Contrôles natifs du navigateur : dark ou light */
+  --hos-scheme: dark;
 
   /* Mouvement */
   --hos-transition: .15s;

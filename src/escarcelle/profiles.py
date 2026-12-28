@@ -15,7 +15,14 @@ from escarcelle import homeos_profiles
 
 SERVICE_ID = "escarcelle"  # id de la fiche du catalogue, scope de nos préférences
 # Thème global homeOS → valeur de `data-theme` du dashboard (ADR-046).
-THEMES = {"homeos": "homeos", "clair": "light", "sombre": "dark"}
+COZY_THEMES = {
+    "flambee": "Flambée",
+    "maroquin": "Maroquin",
+    "quinquet": "Quinquet",
+    "alcove": "Alcôve",
+    "soupente": "Soupente",
+}  # thèmes douillets de la charte : même nom des deux côtés (static/theme-douillets.css)
+THEMES = {"homeos": "homeos", "clair": "light", "sombre": "dark"} | {t: t for t in COZY_THEMES}
 # Un profil lu (ou un échec) est gardé une minute : une page n'attend pas le portail à
 # chaque affichage, et un portail injoignable ne ralentit qu'une page par minute.
 TTL = 60.0

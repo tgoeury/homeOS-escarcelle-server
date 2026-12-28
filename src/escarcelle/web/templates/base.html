@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ t("web.title") }}{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', path='homeos/homeos-tokens.css') }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='homeos/homeos-themes.css') }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ url_for('static', path='escarcelle.css') }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ url_for('static', path='theme-homeos.css') }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='theme-douillets.css') }}?v={{ asset_version }}">
   <script>
     // Thème choisi dans ce navigateur ; sinon celui du profil homeOS courant
     // (data-profile-theme, ADR-055) ; sinon celui du système.
@@ -39,12 +41,16 @@
     {% endfor %}
     <div class="sidebar-foot">
       <a class="btn btn-primary btn-block" href="{{ url_for('operation_new') }}">{{ icon('ph-plus') }} {{ t("web.add_operation") }}</a>
-      <div class="theme-switch" role="group" aria-label="{{ t('web.theme') }}">
-        <button type="button" data-mode="">{{ t("web.theme_system") }}</button>
-        <button type="button" data-mode="light">{{ t("web.theme_light") }}</button>
-        <button type="button" data-mode="dark">{{ t("web.theme_dark") }}</button>
-        <button type="button" data-mode="homeos">{{ t("web.theme_homeos") }}</button>
-      </div>
+      <label class="theme-switch small">{{ t("web.theme") }}
+        <select class="input" id="theme-select">
+          <option value="">{{ t("web.theme_system") }}</option>
+          <option value="light">{{ t("web.theme_light") }}</option>
+          <option value="dark">{{ t("web.theme_dark") }}</option>
+          <option value="homeos">{{ t("web.theme_homeos") }}</option>
+          {% for id, name in cozy_themes.items() %}<option value="{{ id }}">{{ name }}</option>
+          {% endfor %}
+        </select>
+      </label>
       <div class="muted small">Escarcelle {{ version }} · <a href="/api/docs">API</a></div>
     </div>
   </nav>
@@ -55,17 +61,15 @@
   </main>
 </div>
 <script>
-  const themeButtons = document.querySelectorAll(".theme-switch button");
-  const showTheme = () => themeButtons.forEach(b =>
-    b.setAttribute("aria-pressed", String(b.dataset.mode === (document.documentElement.dataset.theme || ""))));
-  themeButtons.forEach(b => b.addEventListener("click", () => {
-    const m = b.dataset.mode;
+  const themeSelect = document.getElementById("theme-select");
+  const showTheme = () => { themeSelect.value = document.documentElement.dataset.theme || ""; };
+  themeSelect.addEventListener("change", () => {
+    const m = themeSelect.value;
     if (m) document.documentElement.dataset.theme = m; else delete document.documentElement.dataset.theme;
     try { m ? localStorage.setItem("theme", m) : localStorage.removeItem("theme"); } catch (e) {}
-    showTheme();
-  }));
+  });
   // Profil changé dans le sélecteur du portail : son thème, si ce navigateur n'en a pas choisi.
-  const profileThemes = {homeos: "homeos", clair: "light", sombre: "dark"};
+  const profileThemes = {{ profile_themes | tojson }};
   document.addEventListener("homeos:profile", (ev) => {
     let chosen = null;
     try { chosen = localStorage.getItem("theme"); } catch (e) {}

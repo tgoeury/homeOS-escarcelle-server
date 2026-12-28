@@ -79,7 +79,8 @@ ruff et mypy les ignorent) :
   une personne vivante (refus clair sinon, y compris dans la synchro).
 - **Thème** : le sélecteur de profil du portail est chargé dans chaque page ; si ce navigateur
   n'a pas choisi de thème, celui du profil courant s'applique (`homeos` → homeOS, `clair` →
-  clair, `sombre` → sombre).
+  clair, `sombre` → sombre ; Flambée, Maroquin, Quinquet, Alcôve et Soupente : thèmes douillets de
+  la charte, `static/theme-douillets.css`).
 - **Appli Android** : `GET /health` et la réponse d'appairage donnent `homeos_portal_url`.
 - Portail injoignable : rien ne bloque (pas de profil, pas de liste ; réessai après une minute).
 

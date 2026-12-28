@@ -34,8 +34,9 @@ USER appuser
 WORKDIR /app
 VOLUME /app/data
 EXPOSE 8100
+# Sonde en bash : lancer un interpréteur Python toutes les 30 s coûtait ~40 fois plus de CPU.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"
+  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/8100 && printf "GET /health HTTP/1.0\r\n\r\n" >&3 && read -r -t 4 _ c _ <&3 && [ "$c" = 200 ]' || exit 1
 # Un seul processus, un seul worker : SQLite n'a qu'un écrivain et les tâches planifiées
 # (sauvegardes) tournent dans ce processus.
 CMD ["escarcelle", "serve"]

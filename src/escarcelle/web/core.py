@@ -156,6 +156,8 @@ def render(
             # Profils homeOS (ADR-055) : sélecteur du portail, thème par défaut du profil.
             "homeos_picker": Markup(profiles.picker_tag()),
             "profile_theme": profiles.default_theme(request),
+            "profile_themes": profiles.THEMES,
+            "cozy_themes": profiles.COZY_THEMES,
             "flash": request.query_params.get("ok"),
             "error": ctx.pop("error", None) or request.query_params.get("err"),
             **ctx,

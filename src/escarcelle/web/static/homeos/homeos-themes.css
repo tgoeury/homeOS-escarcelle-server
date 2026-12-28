@@ -1,0 +1,354 @@
+/* ============================================================
+   homeOS — Charte graphique — THÈMES
+   ------------------------------------------------------------
+   SOURCE DE RÉFÉRENCE : homeOS/prod/homeos_theme/theme/
+   Copie gérée par sync.py : ne pas modifier dans un projet.
+
+   Chaque thème redéfinit les jetons --hos-* de homeos-tokens.css. Il
+   s'active par <html data-hos-theme="flambee"> (posé par homeos-theme.js
+   selon le profil), ou par data-theme pour les applications qui ont déjà
+   leur propre sélecteur (Escarcelle, Vigie). Sans attribut : homeOS.
+
+   Un thème définit les mêmes jetons que les autres : sync.py le vérifie,
+   ainsi que les contrastes du texte et des accents.
+   Polices chargées seulement si le thème est utilisé (licence OFL).
+   ============================================================ */
+
+@font-face { font-family: 'Young Serif'; font-weight: 400; font-display: swap; src: url('fonts/young-serif.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya'; font-weight: 400 700; font-display: swap; src: url('fonts/alegreya.woff2') format('woff2'); }
+@font-face { font-family: 'IM Fell English'; font-weight: 400; font-display: swap; src: url('fonts/im-fell-english.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-weight: 400 700; font-display: swap; src: url('fonts/eb-garamond.woff2') format('woff2'); }
+@font-face { font-family: 'Marcellus'; font-weight: 400; font-display: swap; src: url('fonts/marcellus.woff2') format('woff2'); }
+@font-face { font-family: 'Mulish'; font-weight: 400 700; font-display: swap; src: url('fonts/mulish.woff2') format('woff2'); }
+@font-face { font-family: 'Petrona'; font-weight: 400 700; font-display: swap; src: url('fonts/petrona.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 400 700; font-display: swap; src: url('fonts/figtree.woff2') format('woff2'); }
+@font-face { font-family: 'Special Elite'; font-weight: 400; font-display: swap; src: url('fonts/special-elite.woff2') format('woff2'); }
+
+/* ── Commun à tous les thèmes : ni coins coupés, ni néons, ni capitales espacées ── */
+:root:is([data-hos-theme="clair"], [data-hos-theme="sombre"],
+  [data-hos-theme="flambee"], [data-theme="flambee"],
+  [data-hos-theme="maroquin"], [data-theme="maroquin"],
+  [data-hos-theme="quinquet"], [data-theme="quinquet"],
+  [data-hos-theme="alcove"], [data-theme="alcove"],
+  [data-hos-theme="soupente"], [data-theme="soupente"]) {
+  --hos-cut-sm: none;
+  --hos-cut-md: none;
+  --hos-cut-lg: none;
+  --hos-no-cut: none;      /* formes propres à un composant : var(--hos-no-cut, polygon(…)) */
+  --hos-no-cut-lg: none;   /* idem pour une carte : elle reçoit aussi l'ornement du thème */
+  --hos-glow-cyan: none;
+  --hos-glow-yellow: none;
+  --hos-glow-red: none;
+  --hos-grid: none;
+  --hos-corner-tl: none;
+  --hos-corner-br: none;
+  --hos-scanlines: none;
+  --hos-faint: var(--hos-text-dim);   /* textes estompés : color-mix(…, var(--hos-faint, transparent)) */
+  --hos-label-spacing: .2px;
+  --hos-title-spacing: .2px;
+  --hos-tracking: .08;
+  --hos-case: none;
+  --hos-cyan-dim: color-mix(in srgb, var(--hos-cyan) 14%, transparent);
+  --hos-yellow-dim: color-mix(in srgb, var(--hos-yellow) 14%, transparent);
+  --hos-track: color-mix(in srgb, var(--hos-text) 13%, transparent);
+  --hos-font-body: var(--hos-font-mono);
+  --hos-page: none;
+  --hos-card-deco: none;
+  --hos-bar-edge: 1px solid var(--hos-border);
+  font-synthesis-weight: none;
+}
+
+/* ── Clair ─────────────────────────────────────────────────── */
+:root[data-hos-theme="clair"] {
+  --hos-bg0: #f4f4f9;
+  --hos-bg1: #fafafd;
+  --hos-bg2: #ffffff;
+  --hos-bg3: #ececf4;
+  --hos-cyan: #5f53a8;
+  --hos-cyan2: #4b4190;
+  --hos-yellow: #855700;
+  --hos-red: #b8263f;
+  --hos-green: #1f6e3a;
+  --hos-orange: #a3480f;
+  --hos-on-accent: #ffffff;
+  --hos-blue: #1f73b7;
+  --hos-coral: #c74646;
+  --hos-amber: #a96500;
+  --hos-pink: #b8487a;
+  --hos-violet: #8344b8;
+  --hos-indigo: #4a62c4;
+  --hos-silver: #72768a;
+  --hos-text: #1c1e29;
+  --hos-text-mid: #4d5161;
+  --hos-text-dim: #636779;
+  --hos-border: #d8dae6;
+  --hos-bar: #ffffff;
+  --hos-bar2: #ffffff;
+  --hos-veil: rgba(28,30,41,0.55);
+  --hos-field: #ffffff;
+  --hos-font-mono: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --hos-font-hud: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --hos-radius-sm: 8px;
+  --hos-radius-md: 10px;
+  --hos-radius-lg: 14px;
+  --hos-shadow: 0 1px 2px rgba(28,30,41,0.06), 0 6px 18px rgba(28,30,41,0.07);
+  --hos-scheme: light;
+}
+
+/* ── Sombre ────────────────────────────────────────────────── */
+:root[data-hos-theme="sombre"] {
+  --hos-bg0: #161826;
+  --hos-bg1: #1b1d2c;
+  --hos-bg2: #232532;
+  --hos-bg3: #2e3040;
+  --hos-cyan: #a99df0;
+  --hos-cyan2: #8f82dd;
+  --hos-yellow: #e6c36a;
+  --hos-red: #ff8a94;
+  --hos-green: #86cf98;
+  --hos-orange: #f0a26e;
+  --hos-on-accent: #161826;
+  --hos-blue: #6fb3e6;
+  --hos-coral: #f08a80;
+  --hos-amber: #e8ad5e;
+  --hos-pink: #ec98b8;
+  --hos-violet: #cc98ee;
+  --hos-indigo: #93a6f5;
+  --hos-silver: #bfc2d2;
+  --hos-text: #e9e9ed;
+  --hos-text-mid: #b4b7c8;
+  --hos-text-dim: #9a9eb2;
+  --hos-border: #3a3d4e;
+  --hos-bar: #1b1d2c;
+  --hos-bar2: #1b1d2c;
+  --hos-veil: rgba(12,13,22,0.80);
+  --hos-field: #1b1d2c;
+  --hos-font-mono: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --hos-font-hud: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --hos-radius-sm: 8px;
+  --hos-radius-md: 10px;
+  --hos-radius-lg: 14px;
+  --hos-shadow: none;
+  --hos-scheme: dark;
+}
+
+/* ── Flambée : cheminée de brique et braises ───────────────── */
+:root:is([data-hos-theme="flambee"], [data-theme="flambee"]) {
+  --hos-bg0: #2a1512;
+  --hos-bg1: #331b16;
+  --hos-bg2: #3d211a;
+  --hos-bg3: #4a2a21;
+  --hos-cyan: #ff9a4a;
+  --hos-cyan2: #f0883c;
+  --hos-yellow: #ffc857;
+  --hos-red: #ff8f7c;
+  --hos-green: #a9c77a;
+  --hos-orange: #ffb066;
+  --hos-on-accent: #2a1008;
+  --hos-blue: #7ab6e4;
+  --hos-coral: #ff8a63;
+  --hos-amber: #f2b45c;
+  --hos-pink: #f0a08e;
+  --hos-violet: #d3a3c9;
+  --hos-indigo: #a3b4e6;
+  --hos-silver: #d8c0ac;
+  --hos-text: #fbe6cf;
+  --hos-text-mid: #dab195;
+  --hos-text-dim: #c79c81;
+  --hos-border: #64392c;
+  --hos-bar: #2a1512;
+  --hos-bar2: #331b16;
+  --hos-veil: rgba(29,13,11,0.86);
+  --hos-field: #2f1813;
+  --hos-font-mono: 'Alegreya', Georgia, serif;
+  --hos-font-hud: 'Young Serif', Georgia, serif;
+  --hos-radius-sm: 4px;
+  --hos-radius-md: 4px;
+  --hos-radius-lg: 4px;
+  --hos-shadow: inset 0 2px #7d4a38, 0 8px 0 -4px #1d0d0b;
+  --hos-scheme: dark;
+  --hos-page: radial-gradient(1000px 700px at 72% 40%, #6b2c1a, transparent);
+  --hos-card-deco: linear-gradient(#472820, transparent 120px);
+  --hos-bar-edge: 3px solid #7d4a38;
+}
+
+/* ── Maroquin : cabinet de lecture, cuir vert et filets d'or ── */
+:root:is([data-hos-theme="maroquin"], [data-theme="maroquin"]) {
+  --hos-bg0: #e6d5ae;
+  --hos-bg1: #eedfbd;
+  --hos-bg2: #f7edd4;
+  --hos-bg3: #ead9b3;
+  --hos-cyan: #7d1f24;
+  --hos-cyan2: #611419;
+  --hos-yellow: #794705;
+  --hos-red: #a11f1c;
+  --hos-green: #2c5a2f;
+  --hos-orange: #8c3d12;
+  --hos-on-accent: #fbeccb;
+  --hos-blue: #2464a3;
+  --hos-coral: #a33f2c;
+  --hos-amber: #8f5a0c;
+  --hos-pink: #96405c;
+  --hos-violet: #673a72;
+  --hos-indigo: #3c4c86;
+  --hos-silver: #6d6152;
+  --hos-text: #2b1a12;
+  --hos-text-mid: #573f30;
+  --hos-text-dim: #634a38;
+  --hos-border: #cdb27a;
+  --hos-bar: #14352b;
+  --hos-bar2: #1b4136;
+  --hos-veil: rgba(43,18,12,0.72);
+  --hos-field: #fffaea;
+  --hos-font-mono: 'EB Garamond', Georgia, serif;
+  --hos-font-hud: 'IM Fell English', Georgia, serif;
+  --hos-radius-sm: 3px;
+  --hos-radius-md: 3px;
+  --hos-radius-lg: 3px;
+  --hos-shadow: inset 0 0 0 3px #f7edd4, inset 0 0 0 4px #c9a04e;
+  --hos-scheme: light;
+  --hos-page: linear-gradient(90deg, #4b2417 0 10px, #c9a04e 10px 12px, transparent 12px calc(100% - 12px), #c9a04e calc(100% - 12px) calc(100% - 10px), #4b2417 calc(100% - 10px));
+  --hos-bar-edge: 5px solid #c9a04e;
+}
+
+/* ── Quinquet : veillée prune et miel sous une lampe à huile ── */
+:root:is([data-hos-theme="quinquet"], [data-theme="quinquet"]) {
+  --hos-bg0: #231327;
+  --hos-bg1: #2d1932;
+  --hos-bg2: #3a2140;
+  --hos-bg3: #4c2943;
+  --hos-cyan: #ffbd5c;
+  --hos-cyan2: #eba544;
+  --hos-yellow: #ffd48c;
+  --hos-red: #ff9a90;
+  --hos-green: #9ccf9a;
+  --hos-orange: #f5a269;
+  --hos-on-accent: #331a26;
+  --hos-blue: #8fb0ec;
+  --hos-coral: #f08d6c;
+  --hos-amber: #e9b04f;
+  --hos-pink: #ee9fb6;
+  --hos-violet: #d0a0e6;
+  --hos-indigo: #a5aef0;
+  --hos-silver: #d3c0d0;
+  --hos-text: #fbe8d3;
+  --hos-text-mid: #d9bacb;
+  --hos-text-dim: #c4a0b6;
+  --hos-border: #5d3a61;
+  --hos-bar: #231327;
+  --hos-bar2: #2d1932;
+  --hos-veil: rgba(24,12,27,0.86);
+  --hos-field: #2a1730;
+  --hos-font-mono: 'Mulish', system-ui, sans-serif;
+  --hos-font-hud: 'Marcellus', Georgia, serif;
+  --hos-radius-sm: 22px;
+  --hos-radius-md: 18px;
+  --hos-radius-lg: 18px;
+  --hos-shadow: inset 0 1px rgba(255,217,160,0.4);
+  --hos-scheme: dark;
+  --hos-page: radial-gradient(900px 780px at 74% 34%, #7a3a48, #4a2547 45%, transparent 100%);
+  --hos-card-deco: linear-gradient(100deg, transparent 30%, rgba(255,150,90,0.12));
+}
+
+/* ── Alcôve : Noël, sapin et sucre d'orge ──────────────────── */
+:root:is([data-hos-theme="alcove"], [data-theme="alcove"]) {
+  --hos-bg0: #f5e6d0;
+  --hos-bg1: #faf0e0;
+  --hos-bg2: #fffaf2;
+  --hos-bg3: #f3e3cb;
+  --hos-cyan: #a3242b;
+  --hos-cyan2: #841a21;
+  --hos-yellow: #855007;
+  --hos-red: #b3231f;
+  --hos-green: #24623f;
+  --hos-orange: #9c4512;
+  --hos-on-accent: #fff8ee;
+  --hos-blue: #2a6fb5;
+  --hos-coral: #c04a3c;
+  --hos-amber: #9c6409;
+  --hos-pink: #ae4468;
+  --hos-violet: #7c4590;
+  --hos-indigo: #4a5599;
+  --hos-silver: #786a60;
+  --hos-text: #35201a;
+  --hos-text-mid: #624438;
+  --hos-text-dim: #705045;
+  --hos-border: #e3cba9;
+  --hos-bar: #fffaf2;
+  --hos-bar2: #fffaf2;
+  --hos-veil: rgba(28,50,96,0.70);
+  --hos-field: #ffffff;
+  --hos-font-mono: 'Figtree', system-ui, sans-serif;
+  --hos-font-hud: 'Petrona', Georgia, serif;
+  --hos-radius-sm: 22px;
+  --hos-radius-md: 20px;
+  --hos-radius-lg: 24px;
+  --hos-shadow: 0 14px 26px -18px rgba(125,26,34,0.45);
+  --hos-scheme: light;
+  --hos-page: radial-gradient(circle at 20px 20px, rgba(255,255,255,0.8) 3px, transparent 4px) 0 0 / 74px 74px;
+  --hos-card-deco: repeating-linear-gradient(115deg, #a3242b 0 12px, #fff8ee 12px 24px, #24523f 24px 36px, #fff8ee 36px 48px) top / 100% 7px no-repeat;
+}
+
+/* ── Soupente : bois blond, kraft et ficelle ───────────────── */
+:root:is([data-hos-theme="soupente"], [data-theme="soupente"]) {
+  --hos-bg0: #e2b273;
+  --hos-bg1: #ebc792;
+  --hos-bg2: #f6e8cb;
+  --hos-bg3: #ecd6a8;
+  --hos-cyan: #7f2825;
+  --hos-cyan2: #671d1b;
+  --hos-yellow: #6b3f02;
+  --hos-red: #8f1f19;
+  --hos-green: #2c5023;
+  --hos-orange: #7d350d;
+  --hos-on-accent: #fff1d8;
+  --hos-blue: #1f5c99;
+  --hos-coral: #a3401f;
+  --hos-amber: #80500a;
+  --hos-pink: #8f3a58;
+  --hos-violet: #643a74;
+  --hos-indigo: #3c4b88;
+  --hos-silver: #665743;
+  --hos-text: #33200f;
+  --hos-text-mid: #533819;
+  --hos-text-dim: #5b3f1f;
+  --hos-border: #c9a870;
+  --hos-bar: #ecc793;
+  --hos-bar2: #ecc793;
+  --hos-veil: rgba(51,32,15,0.70);
+  --hos-field: #fffaeb;
+  --hos-font-mono: 'Alegreya', Georgia, serif;
+  --hos-font-hud: 'Special Elite', 'Courier New', serif;
+  --hos-radius-sm: 4px;
+  --hos-radius-md: 4px;
+  --hos-radius-lg: 4px;
+  --hos-shadow: 0 9px 0 -4px rgba(122,74,38,0.5);
+  --hos-scheme: light;
+  --hos-page: repeating-linear-gradient(0deg, rgba(143,90,47,0.20) 0 2px, transparent 2px 88px), repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 60px, rgba(122,74,38,0.03) 60px 130px);
+  --hos-card-deco: linear-gradient(rgba(217,161,74,0.75), rgba(217,161,74,0.75)) top center / 84px 9px no-repeat;
+  --hos-bar-edge: 4px solid #8f5a2f;
+}
+
+/* ── Bandeaux de cuir vert (Maroquin) : texte clair et or sur fond sombre ──
+   S'applique aux éléments peints avec --hos-bar / --hos-bar2.              */
+:root:is([data-hos-theme="maroquin"], [data-theme="maroquin"]) :is(.hos-bar, .topbar, .sidebar, .footer, .hos-pp-chip, [style*="--hos-bar"]) {
+  --hos-text: #f7e9c8;
+  --hos-text-mid: #ddcda4;
+  --hos-text-dim: #cbbd97;
+  --hos-cyan: #e3bf72;
+  --hos-cyan2: #d0a955;
+  --hos-yellow: #f0d48f;
+  --hos-red: #ffab9a;
+  --hos-green: #b5d3a0;
+  --hos-orange: #f0b07c;
+  --hos-on-accent: #2b1a12;
+  --hos-border: #4a6e5e;
+  --hos-faint: var(--hos-text-dim);
+  --hos-bg2: #1b4136;
+  --hos-bg3: #24523f;
+  --hos-field: #0f2a22;
+  --hos-cyan-dim: color-mix(in srgb, var(--hos-cyan) 16%, transparent);
+  --hos-yellow-dim: color-mix(in srgb, var(--hos-yellow) 16%, transparent);
+  --hos-track: color-mix(in srgb, var(--hos-text) 16%, transparent);
+  color: var(--hos-text);
+}

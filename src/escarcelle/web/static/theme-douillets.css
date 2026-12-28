@@ -1,0 +1,33 @@
+/* Escarcelle — thèmes douillets de la charte homeOS (Flambée, Maroquin, Quinquet, Alcôve,
+   Soupente), appliqués quand <html data-theme="flambee">, etc.
+
+   Les valeurs viennent de static/homeos/homeos-themes.css (copie posée par le sync.py de
+   homeOS/prod/homeos_theme). Ce fichier dit seulement quel jeton habille quel composant :
+   aucune couleur en dur. La barre latérale redéclare les correspondances, car un thème peut
+   y changer les jetons (cuir vert de Maroquin). */
+
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]),
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) .sidebar {
+  --bg: var(--hos-bg0); --surface: var(--hos-bg2); --text: var(--hos-text);
+  --muted: var(--hos-text-mid); --faint: var(--hos-text-dim);
+  --accent: var(--hos-cyan); --accent-hi: var(--hos-yellow);
+  --accent-soft: var(--hos-cyan-dim); --on-accent-soft: var(--hos-cyan);
+  --divider: var(--hos-border); --track: var(--hos-track);
+  --shadow: var(--hos-shadow), 0 0 0 1px var(--hos-border);
+  --radius: var(--hos-radius-sm); --radius-lg: var(--hos-radius-lg);
+  color-scheme: var(--hos-scheme);
+}
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) body { background: var(--hos-page) var(--hos-bg0); background-attachment: fixed; font-family: var(--hos-font-body); font-size: 16px; }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) :is(h1, h2, h3, .brand, .hero, .hero-sm, .stat, .stat-value, .btn) { font-family: var(--hos-font-hud); letter-spacing: 0; }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) .sidebar { background: var(--hos-bar); color: var(--text); border-right: var(--hos-bar-edge); }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) .card { background: var(--hos-card-deco), var(--surface); border-radius: var(--radius-lg); padding: 18px; }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) .btn-primary { background: var(--accent); color: var(--hos-on-accent); }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) .btn-primary:hover { background: var(--hos-cyan2); }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) .sidebar a.btn-primary { color: var(--hos-on-accent); }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) .input { background: var(--hos-field); border-color: color-mix(in srgb, var(--text) 38%, transparent); }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) select.input option { background: var(--hos-bg2); color: var(--hos-text); }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) :is(.toast-error, .bar-fill.over) { --accent-hi: var(--hos-red); }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) .danger-zone .btn { color: var(--hos-red); border-color: currentColor; }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) .op-icon { box-shadow: 0 0 0 1px var(--divider); }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) :is(.kicker, h6.day, .table th) { letter-spacing: 0; text-transform: none; font-size: 13px; }
+:root:is([data-theme="flambee"], [data-theme="maroquin"], [data-theme="quinquet"], [data-theme="alcove"], [data-theme="soupente"]) .savebar { background: var(--hos-bg1); padding-inline: 12px; }

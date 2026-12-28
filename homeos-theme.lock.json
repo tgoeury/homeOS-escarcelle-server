@@ -1,15 +1,34 @@
 {
   "_doc": "Copie de la charte graphique homeOS — gérée par homeOS/prod/homeos_theme/sync.py. Ne pas modifier ces fichiers ici : modifier la charte, puis lancer sync.py.",
-  "charte": "homeOS Cyberpunk-Neon",
-  "version": "1.0.0",
+  "charte": "homeOS",
+  "version": "2.0.0",
   "files": {
+    "src/escarcelle/web/static/homeos/fonts/LICENCE-alegreya.txt": "a616403914fd16d254244f482b348af457a54f7e79a7919daec24129c1bd3571",
+    "src/escarcelle/web/static/homeos/fonts/LICENCE-eb-garamond.txt": "f03c8eda63076cd52317dcd40aa04db8472d4cb592dfaafa385129dfdafc7f9c",
+    "src/escarcelle/web/static/homeos/fonts/LICENCE-figtree.txt": "ee23e6c84000126692e112ff067b456470493349f993ceaa8b4d3766dd6fad5d",
+    "src/escarcelle/web/static/homeos/fonts/LICENCE-im-fell-english.txt": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
+    "src/escarcelle/web/static/homeos/fonts/LICENCE-marcellus.txt": "a015677ab0010a8c14729226613516401d56e7c0f929ae54f1549eada2bab12c",
+    "src/escarcelle/web/static/homeos/fonts/LICENCE-mulish.txt": "e8c2c25954b4ff44e44ad6b2d900d0b3936a593a4579e8d65b2788aac7ebf8ca",
+    "src/escarcelle/web/static/homeos/fonts/LICENCE-petrona.txt": "8704b3542a1db36b035fd50e40c6743c4433f8c83e3b7ec791bff638ceaebe49",
+    "src/escarcelle/web/static/homeos/fonts/LICENCE-special-elite.txt": "537aa64935057b48bf55502bb5662230aa2914fc8fd1d5955a786a3bb2056894",
+    "src/escarcelle/web/static/homeos/fonts/LICENCE-young-serif.txt": "ea3081eef60700a513afba76c1b7130facee06be5d221b19a20b75aa52665e06",
     "src/escarcelle/web/static/homeos/fonts/OFL-Rajdhani.txt": "f62ef357d3a1c3d27edd35a6e1ba350e8a8d13499797964eeadefbf0b3b15d1f",
     "src/escarcelle/web/static/homeos/fonts/OFL-ShareTechMono.txt": "9d96f445b6e9c701428811d0177f894874f8d6f07ecc30d568c506542368f3ff",
+    "src/escarcelle/web/static/homeos/fonts/alegreya.woff2": "2431eca3ed8ed66e713cf7093d170d77a083a793a5f19a615506d63770abd973",
+    "src/escarcelle/web/static/homeos/fonts/eb-garamond.woff2": "88603384163d301aebd5bd769832a8bfe3c9004ec24178417b9817f0ad32c63b",
+    "src/escarcelle/web/static/homeos/fonts/figtree.woff2": "4ba7d3d096695818fe0686be4f1e82c6b05134e18a22260336130335027462dd",
+    "src/escarcelle/web/static/homeos/fonts/im-fell-english.woff2": "248300df1647bec49155a5cada1d65f719ae633ef48564d1f19b135a8a5b7f5f",
+    "src/escarcelle/web/static/homeos/fonts/marcellus.woff2": "8a539799d12e3a144273288055490f57e1eee84da7a9145f085bc522e80719c3",
+    "src/escarcelle/web/static/homeos/fonts/mulish.woff2": "8d1d33d6beea5a722b8f336d79c61c07405949457e37b5e65454c72dc10aba1a",
+    "src/escarcelle/web/static/homeos/fonts/petrona.woff2": "16ffbbb1cc89702991e58dce6a0a0b09e3ae6ddd7b71947ebfde9148996c4874",
     "src/escarcelle/web/static/homeos/fonts/rajdhani-300.woff2": "828d4d537471ba0717fec6f6aa717aa6b96dd7aeb35f7e7b6d206775b438982c",
     "src/escarcelle/web/static/homeos/fonts/rajdhani-400.woff2": "759a9000e47b028799d7a4ca602634a7ac7adf415775df070a335d18d9b66f38",
     "src/escarcelle/web/static/homeos/fonts/rajdhani-600.woff2": "433a7007e4747a02a790167a6efa2625855f013970ba49b9b739a5d3db8b2601",
     "src/escarcelle/web/static/homeos/fonts/rajdhani-700.woff2": "5b7e4a6f97163c2636724d4de90304fc895653dcfe64c67a7a22f26331ca5c5f",
     "src/escarcelle/web/static/homeos/fonts/share-tech-mono-400.woff2": "41e6b9f297f7d9a2df2aaa274092f76d2f72711a15ca455f7f4f4f92caf16b72",
-    "src/escarcelle/web/static/homeos/homeos-tokens.css": "6766d23a2c3603729a6121b3016194a403a716dd7b39709e4427d176a7e9d58e"
+    "src/escarcelle/web/static/homeos/fonts/special-elite.woff2": "770493d84cbb753cd0573d0f014550583138f40469d137e310d239593a1949d8",
+    "src/escarcelle/web/static/homeos/fonts/young-serif.woff2": "6ba68b9927ad2a640d32cbea050ffc2b5d0ae6cbaa785afe470da9d6bf0ef39f",
+    "src/escarcelle/web/static/homeos/homeos-themes.css": "f27b2d8a867cae409906db6b9d9cda821a04aa7810b2bf2c6c55ff3201626e2f",
+    "src/escarcelle/web/static/homeos/homeos-tokens.css": "c574cd7d15a2838d33a95f95248b1feafbadbb25de85614acf1e8bbcf67a7905"
   }
 }

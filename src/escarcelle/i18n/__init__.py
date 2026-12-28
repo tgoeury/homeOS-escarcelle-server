@@ -34,15 +34,6 @@ def normalize(locale: str | None) -> str:
     return FALLBACK
 
 
-def best_match(accept_language: str | None) -> str:
-    """Première langue disponible dans un en-tête Accept-Language."""
-    for part in (accept_language or "").split(","):
-        code = part.split(";")[0].strip()
-        if code and normalize(code) == code.split("-")[0].lower():
-            return normalize(code)
-    return FALLBACK
-
-
 def translate(key: str, locale: str, **params: object) -> str:
     text = catalog(normalize(locale)).get(key) or catalog(FALLBACK).get(key) or key
     return text.format(**params) if params else text
