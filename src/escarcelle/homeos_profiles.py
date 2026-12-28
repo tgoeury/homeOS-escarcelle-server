@@ -1,4 +1,4 @@
-# homeos_profiles v1
+# homeos_profiles v2
 # ──────────────────────────────────────────────────────────────────────────────
 # Profils homeOS (à la Netflix, sans mot de passe), lus et créés via l'API du
 # portail principal.
@@ -21,7 +21,7 @@
 # journalise un avertissement (logger "homeos_profiles"). Un portail absent
 # n'empêche pas le service de fonctionner.
 #
-# Variable d'environnement (posée par le deployer dans chaque compose) :
+# Variable d'environnement (posée par Majordome dans chaque compose) :
 #   HOMEOS_PORTAL_URL   adresse du portail principal, ex. http://192.168.1.19
 # Détail de l'API : portal/README.md, section « Profils ».
 # ──────────────────────────────────────────────────────────────────────────────

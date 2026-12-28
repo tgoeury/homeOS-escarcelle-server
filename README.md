@@ -25,7 +25,7 @@ Puis ouvrir `http://192.168.1.19:8100`, **Appairer un téléphone**, et scanner 
 depuis l'app (ou saisir l'adresse et le code à 6 chiffres).
 
 Dans **homeOS**, Escarcelle s'installe depuis le store du portail (fiche
-`portal/app/catalog/escarcelle.yml`) : le deployer pose le compose (port 8100, adresse
+`portal/app/catalog/escarcelle.yml`) : Majordome pose le compose (port 8100, adresse
 publique, MQTT, `HOMEOS_PORTAL_URL`), `config/config.yml` et `data/`. Reprise d'une
 ancienne installation : fournir le contenu de l'ancien `escarcelle_data/` à l'assistant ;
 les migrations s'appliquent au démarrage.

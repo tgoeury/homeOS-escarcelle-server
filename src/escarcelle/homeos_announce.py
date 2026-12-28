@@ -1,4 +1,4 @@
-# homeos_announce v2
+# homeos_announce v3
 # ──────────────────────────────────────────────────────────────────────────────
 # Annonce d'un service homeOS au portail, via le registre MQTT.
 #
@@ -10,10 +10,10 @@
 # Dépendances : stdlib + paho-mqtt (1.6 ou 2.x).
 #
 #   from homeos_announce import announce, publish_event
-#   announce("main_dashboard", "Main Dashboard", port=8050,
+#   announce("belvedere", "Belvédère", port=8050,
 #            description="Temps réel", category="dashboard", icon="gauge",
 #            order=10, version=APP_VERSION)
-#   publish_event("main_dashboard", "refresh", "error", "API météo injoignable")
+#   publish_event("belvedere", "refresh", "error", "API météo injoignable")
 #
 # Protocole (détail dans portal/README.md) :
 #   homeos-registry/<id>/info    retenu  fiche JSON

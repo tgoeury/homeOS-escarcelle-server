@@ -1,8 +1,8 @@
-# homeos_config v1
+# homeos_config v2
 # ──────────────────────────────────────────────────────────────────────────────
 # Config des services homeOS : lecture de config.yml (réglages métier), fusion
 # avec les valeurs par défaut du service, validation par le JSON Schema de la
-# fiche du catalogue, surcharges par l'environnement posé par le deployer.
+# fiche du catalogue, surcharges par l'environnement posé par Majordome.
 #
 # Référence : portal/sdk/homeos_config.py. Ce fichier est COPIÉ tel quel dans
 # chaque service (comme homeos_announce.py) : ne pas le modifier sur place.
