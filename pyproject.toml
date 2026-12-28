@@ -48,7 +48,11 @@ filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 line-length = 100
 target-version = "py312"
 # SDK homeOS copiés tels quels depuis le portail : jamais retouchés ici.
-extend-exclude = ["src/escarcelle/homeos_config.py", "src/escarcelle/homeos_profiles.py"]
+extend-exclude = [
+    "src/escarcelle/homeos_announce.py",
+    "src/escarcelle/homeos_config.py",
+    "src/escarcelle/homeos_profiles.py",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
